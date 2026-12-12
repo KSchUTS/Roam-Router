@@ -67,6 +67,12 @@ host_files() {   # copy the current bundle's host files into place (as install.s
 	sed -i "s/@ETH@/$ETH/g" /etc/NetworkManager/conf.d/90-roam.conf 2>/dev/null
 	sed "s/@ETH@/$ETH/" /usr/local/lib/roam/lxc.conf.in > "$C/config"
 	chmod 755 /usr/local/lib/roam/*; chmod 644 /usr/local/lib/roam/lxc.conf.in /usr/local/lib/roam/release.pub 2>/dev/null
+	# Pi 5 (1.0.18): PCIe transfers below 4 GB, which MT7915/MT7916 Wi-Fi cards need (takes
+	# effect at the next start of the Pi). Images since 1.0.18 have it already.
+	local cfg=/boot/firmware/config.txt
+	if grep -q '^dtparam=pciex1$' $cfg 2>/dev/null && ! grep -q '^dtoverlay=pcie-32bit-dma-pi5$' $cfg; then
+		sed -i '/^dtparam=pciex1$/a dtoverlay=pcie-32bit-dma-pi5' $cfg
+	fi
 	systemctl daemon-reload
 }
 

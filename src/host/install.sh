@@ -84,7 +84,7 @@ chmod 755 /usr/local/lib/roam/lxc-start-host /usr/local/lib/roam/lxc-stop-host /
 	/usr/local/lib/roam/plex-gate /usr/local/lib/roam/plex-link /usr/local/lib/roam/apps-profile \
 	/usr/local/lib/roam/jellyfin-gate /usr/local/lib/roam/jellyfin-setup \
 	/usr/local/lib/roam/photos-gate /usr/local/lib/roam/photos-setup \
-	/usr/local/lib/roam/games-gate /usr/local/lib/roam/games-ctl
+	/usr/local/lib/roam/games-gate /usr/local/lib/roam/games-ctl /usr/local/lib/roam/apps-up
 # Settings the updater (roam-update) reuses; other lines (e.g. ROAM_UPDATE_BASE) are kept.
 mkdir -p /etc/roam
 { grep -vE '^(ETH|APPS)=' /etc/roam/host.conf 2>/dev/null || true; echo "ETH=$ETH"; echo "APPS=$APPS"; } > /etc/roam/host.conf.new

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Start the apps whose profiles are on (roam-apps.service). Every app can be off: Games
+# is off at each start of the Pi, Plex, Jellyfin and Roam-Photos until set up. Then there
+# is nothing to start, which "docker compose up" would report as an error.
+cd /opt/roam-apps || exit 1
+if docker compose version >/dev/null 2>&1; then
+	[ -n "$(docker compose config --services 2>/dev/null)" ] || exit 0
+	exec docker compose up -d
+fi
+exec docker-compose up -d

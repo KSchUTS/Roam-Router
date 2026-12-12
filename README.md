@@ -49,7 +49,7 @@ Tested on a **Pi 5 4 GB** (2026-12-01/02) with an official-spec 5 V / 5 A power 
 - **Jellyfin** (host image, 2026-12-04): turned on from the Apps page with a new account (up in about 25 s); the account, the three libraries and LAN-only listening checked; while it set up and restarted, it wasn't reachable from the LAN, and attempts from the LAN to create an account were refused. Off, on again and restarts of the apps kept the chosen state.
 - **Your own Wi-Fi needs a USB Wi-Fi adapter** (see [USB Wi-Fi adapters](#usb-wi-fi-adapters)), as on the Pi 4: the built-in radio only joins networks. Tested 2026-12-04: with both jobs on the built-in radio the access point never started, or the chip dropped the hotel connection when it did.
 
-**PCIe HATs** (for example a HAT with a 2.5 Gb Ethernet port and an M.2 Wi-Fi slot): the `rpi5` image switches on the PCIe connector (`dtparam=pciex1`) and includes drivers for Realtek 2.5 Gb Ethernet (r8169) and for MediaTek (MT7915/MT7916/MT7921/MT7922), Intel (iwlwifi), Qualcomm (ath9k/ath10k) and Realtek (rtw88) Wi-Fi cards. If a 2.5 Gb port is found at the first start, it becomes the Internet port and the built-in port stays on your network.
+**PCIe HATs** (for example a HAT with a 2.5 Gb Ethernet port and an M.2 Wi-Fi slot): the `rpi5` image (and the host image on a Pi 5) switches on the PCIe connector (`dtparam=pciex1`) and keeps PCIe transfers below 4 GB (`dtoverlay=pcie-32bit-dma-pi5`; MediaTek MT7915/MT7916 cards fail without it), and includes drivers for Realtek 2.5 Gb Ethernet (r8169) and for MediaTek (MT7915/MT7916/MT7921/MT7922), Intel (iwlwifi), Qualcomm (ath9k/ath10k) and Realtek (rtw88) Wi-Fi cards. If a 2.5 Gb port is found at the first start, it becomes the Internet port and the built-in port stays on your network.
 - **Not tested yet:** the HAT we tried never brought up its PCIe link (on Raspberry Pi OS either), so the HAT's Ethernet and Wi-Fi are untested.
 - **Wi-Fi cards:** a MediaTek MT7922 (e.g. AMD RZ616, M.2 2230) is the best choice. Intel cards can't broadcast a 5 GHz network on Linux, and Intel "CNVi" cards (9560NGW, AX201, AX211 and similar) can't work in a Pi at all.
 
@@ -88,7 +88,7 @@ The router uses **192.168.8.x** for its own network, so it doesn't clash with th
 | Internet | **Repeater:** scan and join, hidden networks, disconnect. **MAC address of the repeater radio:** Factory, Random (kept on the same network, see [Same address after a dropout](#same-address-after-a-dropout)) or Custom, with "copy from device" to get through captive portals. **Ethernet:** use the port as LAN or as Internet (DHCP, static IP or PPPoE). **USB tethering:** status for Android and iPhone. **Internet provider:** the provider's name, public IP and country as the Internet sees them, changing to the VPN's when it connects (see [Internet provider](#internet-provider)). |
 | Wireless | **My Wi-Fi**, **Guest Wi-Fi** (guest is isolated) and **Smart devices Wi-Fi** (gadgets that can't reach your other devices, see [Smart-device network](#smart-device-network)): name, security (WPA2, WPA2/WPA3 or WPA3), password, hidden. **MAC address (BSSID) of each broadcast network:** Factory, Random (the default on new installations) or Custom. **Wi-Fi identity:** new names and addresses for each trip, see [Wi-Fi identity](#wi-fi-identity). **Radios:** channel and country, which radio broadcasts and which connects to the Internet, and **broadcast power** (High by default, Medium ≈ 14 dBm, Low ≈ 8 dBm; the card shows the power the radio reports). |
 | Clients | Connected devices with name, IP, MAC and signal; block and unblock. |
-| VPN | Add a WireGuard configuration from any provider: drag the `.conf` file onto the WireGuard card or the import window, choose it, paste it, or type the values into a form. Everything is checked before it is saved (an OpenVPN `.ovpn` is recognised and sent to the OpenVPN page). On/off, handshake and traffic. The status updates by itself, and a message says when the VPN connected, did not connect (with the likely reason), or lost its connection. **UniFi Teleport** (experimental): paste an invite link from your UniFi gateway to use your home connection. **Kill switch.** OpenVPN is under Advanced. |
+| VPN | Add a WireGuard configuration from any provider: drag the `.conf` file onto the WireGuard card or the import window, choose it, paste it, or type the values into a form. Everything is checked before it is saved (an OpenVPN `.ovpn` is recognised and sent to the OpenVPN page). On/off, handshake and traffic. The status updates by itself, and a message says when the VPN connected, did not connect (with the likely reason), or lost its connection. **Tailscale**: sign in with a link or QR code (or a one-time auth key) to join your tailnet, then optionally choose an exit node to send all traffic through it. **UniFi Teleport** (experimental): paste an invite link from your UniFi gateway to use your home connection. One VPN is used at a time. **Kill switch.** OpenVPN is under Advanced. |
 | Network | **Encrypted DNS** (DNS-over-HTTPS): off, Cloudflare, Quad9, Mullvad (optionally with ad blocking), AdGuard, Google or a custom server. Also: router LAN address, DHCP range and lease time, plain custom DNS, DNS rebind protection. |
 | System | **Hostname**, time zone, admin password (strong-password rules with an on/off switch, password generator), restart, links to backup, firmware and software. |
 | Dashboard sign-in | When a hotel or airport network needs a sign-in, the Internet card says so and **Sign in on this device** lets just that device through (past the VPN and kill switch) until you are signed in. See [Hotel sign-in pages](#hotel-sign-in-pages). |
@@ -175,7 +175,7 @@ Network › Encrypted DNS sends every DNS lookup, from the router and from your 
 
 ## VPN kill switch
 
-VPN › Kill switch makes sure your devices (main and guest Wi-Fi, LAN) can reach the Internet **only through the VPN tunnel** (WireGuard or UniFi Teleport). If the tunnel drops or hasn't connected yet, their traffic and DNS lookups are blocked instead of going out over the hotel or home network.
+VPN › Kill switch makes sure your devices (main and guest Wi-Fi, LAN) can reach the Internet **only through the VPN tunnel** (WireGuard, Tailscale with an exit node, or UniFi Teleport). If the tunnel drops or hasn't connected yet, their traffic and DNS lookups are blocked instead of going out over the hotel or home network.
 
 `/usr/libexec/roam/killswitch on|off|status` implements it:
 - **Firewall:** the tunnel gets its own firewall zone, and LAN and guest may only forward to that zone. Their forwardings to `wan` are disabled.
@@ -204,6 +204,21 @@ The Pi has no battery clock: after a start, its clock goes on from the last save
 - **The kill switch stays on** and needs no exception. In the Pi image with Games and Plex, Raspberry Pi OS keeps and saves the time.
 
 **Tested:** on a Pi 3 one hour and 200 days behind (connected within 12 s), and a forged time refused; in a VM also with the kill switch on, without Internet, with an unreachable VPN server, with a clock that is ahead (left alone), and a complete start 7 months behind.
+
+## Tailscale
+
+VPN › Tailscale makes the router a device in your Tailscale network (tailnet).
+
+1. Click **Connect Tailscale**, choose the router's name, and click Connect.
+2. A sign-in link and a QR code appear on the card. Sign in with your Tailscale account (on this computer or your phone) and approve the router. Or paste a one-time **auth key** (`tskey-auth-…`, Tailscale admin console › Settings › Keys) instead.
+3. Optional: **Exit node…** lists your devices that offer themselves as exit nodes (Tailscale › *Run as exit node* on that device, allowed in the admin console). With one chosen, all Internet traffic of the devices on Roam goes through it; without one, only traffic to your Tailscale devices does.
+
+Notes:
+- Every device on Roam's Wi-Fi and LAN can reach your Tailscale devices by their 100.x addresses and their `*.ts.net` names (the router asks Tailscale's resolver for those). They don't need Tailscale themselves.
+- Roam's firewall handles `tailscale0` like the other VPNs (`--netfilter-mode=off`), and dnsmasq stays the resolver (`--accept-dns=false`). Local networks stay reachable while an exit node is in use.
+- One VPN at a time: turning Tailscale on turns WireGuard and Teleport off, and the other way round. The kill switch covers Tailscale with an exit node; without one, the kill switch leaves your devices without Internet (the card says so).
+- `tailscaled` is not started at boot unless Tailscale is set up and on, so it costs no memory otherwise. Its identity is in `/etc/tailscale/` and is kept across updates. **Remove** signs the router out.
+- Netifd protocol `tailscale` (`/lib/netifd/proto/tailscale.sh`), helper `/usr/libexec/roam/tailscale`. Tailscale is the OpenWrt package (`tailscale`).
 
 ## UniFi Teleport (experimental)
 
@@ -359,7 +374,7 @@ The Notifications page sends alerts to your phone and/or by email.
 | Event | Sent when |
 |---|---|
 | New devices | A device gets an address on the main, guest or smart-device network for the first time. Devices already there when notifications start are not reported. |
-| VPN | The active VPN (WireGuard or Teleport) stays down for more than a minute, and again when it reconnects. The message says whether the kill switch is keeping your devices offline. |
+| VPN | The active VPN (WireGuard, Tailscale with an exit node, or Teleport) stays down for more than a minute, and again when it reconnects. The message says whether the kill switch is keeping your devices offline. |
 | Failed sign-ins | A wrong password on the web page or over SSH, with the source address. |
 | Blocked threats | Threat blocking stopped a device from reaching a botnet or malware address (once an hour per device). Country blocks are not reported. |
 | Tripwire | A device touched a decoy address or decoy port (once an hour per device). See [Tripwire](#tripwire). |
@@ -512,13 +527,15 @@ Instead of the standalone image, a Pi 4 or Pi 5 can run **Raspberry Pi OS (64-bi
 | What | Address |
 |---|---|
 | Router | http://192.168.8.1 |
-| Games (RomM, play in the browser) | http://games.lan (or http://192.168.8.2) |
+| Games (RomM, play in the browser; off whenever the router starts, turn it on in Apps) | http://games.lan (or http://192.168.8.2) |
 | Plex | http://plex.lan:32400/web |
 | Jellyfin (off until turned on) | http://jellyfin.lan:8096 |
 | Roam-Photos (off until turned on) | http://photos.lan:2283 (or http://192.168.8.2:2283) |
 | The Pi itself (SSH) | 192.168.8.2 |
 
 The router's **Dashboard** gets an **Apps** card showing whether Games, Plex, Jellyfin and Roam-Photos are running (apps you left off don't count as missing), with their addresses and buttons to open the ones that run. The buttons open the Pi's address (192.168.8.2) rather than the `.lan` names: those need the router's DNS, which a device's VPN, iCloud Private Relay or the browser's own secure DNS can bypass ("server not found"). The sidebar's **Apps** page has the details: where to put ROMs and media, and what to do on the first visit. The router itself checks the status (`/usr/libexec/roam/app-status`), so it works over HTTPS and from any device.
+
+**Games is off whenever the router starts**, so RomM and its database don't use the Pi's memory and power while nobody plays. **Turn on Games** on the Apps page starts it (a minute or two); it runs until you turn it off or the router restarts. An update that restarts the apps leaves it as it was. (Host: `games-gate` before the apps start, `games-ctl` for the Apps page's requests; RomM and MariaDB use `restart: on-failure`, so Docker doesn't start them by itself at boot.)
 
 ## Roam-Photos (your own photo backup)
 

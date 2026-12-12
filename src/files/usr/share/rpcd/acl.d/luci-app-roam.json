@@ -129,6 +129,9 @@
     "/usr/libexec/roam/jellyfin": [
      "exec"
     ],
+    "/usr/libexec/roam/games": [
+     "exec"
+    ],
     "/usr/libexec/roam/photos": [
      "exec"
     ],
@@ -136,6 +139,9 @@
      "exec"
     ],
     "/usr/libexec/roam/teleport": [
+     "exec"
+    ],
+    "/usr/libexec/roam/tailscale": [
      "exec"
     ],
     "/usr/libexec/roam/notify": [

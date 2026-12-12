@@ -11,8 +11,9 @@
 
 /* WireGuard client: import a provider's .conf file, switch it on/off, show status.
    UniFi Teleport (experimental): connect to a home UniFi gateway with an invite link
-   (/lib/netifd/proto/teleport.sh). One VPN is in use at a time; the kill switch covers
-   both. Everything else (OpenVPN, WireGuard server, policy routing) is under Advanced. */
+   (/lib/netifd/proto/teleport.sh). Tailscale: join the owner's tailnet, optionally through
+   an exit node (/lib/netifd/proto/tailscale.sh). One VPN is in use at a time; the kill
+   switch covers all three. Everything else (OpenVPN, WireGuard server, policy routing) is under Advanced. */
 
 const callUciCommit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ] });
 
@@ -21,7 +22,10 @@ const callUciCommit = rpc.declare({ object: 'uci', method: 'commit', params: [ '
    bar stays, and opening it says there is nothing to apply). */
 function refreshChanges() { return L.resolveDefault(ui.changes.init(), null); }
 
-const IFACE = 'wgclient', PEER = 'wgclient_peer', TP = 'teleport';
+const IFACE = 'wgclient', PEER = 'wgclient_peer', TP = 'teleport', TS = 'tailscale';
+const VPNS = [ IFACE, TP, TS ];
+const VPN_NAMES = { wgclient: 'WireGuard', teleport: 'UniFi Teleport', tailscale: 'Tailscale' };
+const TSH = '/usr/libexec/roam/tailscale';
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const INVITE = new RegExp('^(?:https?://teleport\\.ui\\.link/)?(' + UUID + ')/?$', 'i');
 const FALLBACK_DNS = [ '9.9.9.9', '1.1.1.1' ];
@@ -64,6 +68,14 @@ function wanZone() {
 
 function killswitchOn() { return uci.get('roam', 'main', 'killswitch') == '1'; }
 function enabled(name) { const s = uci.get('network', name); return !!s && s.disabled != '1'; }
+/* One VPN is in use at a time: switch the others off (with a note). */
+function onlyVpn(name) {
+	VPNS.forEach((n) => {
+		if (n == name || !enabled(n)) return;
+		uci.set('network', n, 'disabled', '1');
+		rc.note(VPN_NAMES[n] + ' was switched off: one VPN is used at a time.', 'info');
+	});
+}
 
 /* Put a (new) tunnel into the right firewall zone: "wan" normally, the kill switch's
    "vpn" zone while it is on (with fallback DNS servers, as the kill switch sets them). */
@@ -94,7 +106,7 @@ function detachZone(name) {
 return view.extend({
 	load() {
 		return Promise.all([
-			uci.load([ 'network', 'firewall', 'roam' ]),
+			uci.load([ 'network', 'firewall', 'roam', 'system' ]),
 			vs.status()
 		]);
 	},
@@ -153,10 +165,7 @@ return view.extend({
 		if (who) uci.set('roam', 'main', 'vpn_company', who); else uci.unset('roam', 'main', 'vpn_company');
 
 		attachZone(IFACE);
-		if (enabled(TP)) {
-			uci.set('network', TP, 'disabled', '1');
-			rc.note('UniFi Teleport was switched off: one VPN is used at a time.', 'info');
-		}
+		onlyVpn(IFACE);
 		/* A change of the server alone would not restart the tunnel (see vpn-apply). */
 		const stamp = String(Date.now());
 		uci.set('network', IFACE, 'roam_stamp', stamp);
@@ -324,26 +333,26 @@ return view.extend({
 		}).catch((e) => rc.note('Kill switch change failed: ' + e.message, 'danger'));
 	},
 
-	/* Switch a VPN on (switching the other one off) or off. Turning the last VPN off
+	/* Switch a VPN on (switching the others off) or off. Turning the last VPN off
 	   also turns the kill switch off (otherwise: no Internet at all). */
 	toggle(name, on) {
-		const other = name == IFACE ? TP : IFACE;
-		const pre = (!on && killswitchOn() && !enabled(other)) ? this.killswitch(false, true) : Promise.resolve();
+		const others = VPNS.filter((n) => n != name);
+		const pre = (!on && killswitchOn() && !others.some(enabled)) ? this.killswitch(false, true) : Promise.resolve();
 		return pre.then(() => {
 			uci.set('network', name, 'disabled', on ? '0' : '1');
-			if (on && enabled(other)) uci.set('network', other, 'disabled', '1');
+			if (on) onlyVpn(name);
 			vs.begin(on ? name : null);
 			return rc.apply();
 		});
 	},
 
 	removeVpn(name, extra) {
-		const other = name == IFACE ? TP : IFACE;
 		const ks = killswitchOn();
-		const last = !uci.get('network', other);
+		const last = !VPNS.some((n) => n != name && uci.get('network', n));
 		vs.begin(null);
 		return ((ks && last) ? this.killswitch(false, true) : Promise.resolve())
 			.then(() => name == TP ? fs.exec('/usr/libexec/roam/teleport', [ 'forget' ]).catch(() => null) : null)
+			.then(() => name == TS ? fs.exec(TSH, [ 'forget' ]).catch(() => null) : null)
 			.then(() => { uci.unload([ 'network', 'firewall', 'roam' ]); return uci.load([ 'network', 'firewall', 'roam' ]); })
 			.then(() => {
 				uci.remove('network', name);
@@ -395,10 +404,7 @@ return view.extend({
 			uci.set('network', TP, 'invite', invite);
 			uci.set('network', TP, 'client_name', name);
 			attachZone(TP);
-			if (enabled(IFACE)) {
-				uci.set('network', IFACE, 'disabled', '1');
-				rc.note('WireGuard was switched off: one VPN is used at a time.', 'info');
-			}
+			onlyVpn(TP);
 			vs.begin(TP);
 			return rc.apply();
 		});
@@ -461,8 +467,156 @@ return view.extend({
 			] });
 	},
 
+	/* ---- Tailscale ---- */
+
+	tailscaleModal() {
+		const err = E('div', { 'class': 'roam-drop-err', 'role': 'alert', 'style': 'display:none' });
+		const showErr = (m) => { err.textContent = m || ''; err.style.display = m ? '' : 'none'; };
+		const host = String(uci.get('system', '@system[0]', 'hostname') || 'roam').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63) || 'roam';
+		const name = E('input', { 'type': 'text', 'class': 'cbi-input-text', 'style': 'width:100%;box-sizing:border-box', 'value': host, 'maxlength': 63,
+			'autocomplete': 'off', 'spellcheck': 'false', 'input': () => showErr(null) });
+		const key = E('input', { 'type': 'password', 'class': 'cbi-input-text roam-mono', 'style': 'width:100%;box-sizing:border-box',
+			'placeholder': 'tskey-auth-…', 'autocomplete': 'off', 'spellcheck': 'false', 'input': () => showErr(null) });
+		ui.showModal('Connect with Tailscale', [
+			E('p', { 'class': 'roam-muted' }, [ 'This router joins your Tailscale network (tailnet), like your other devices. Every device on this router\'s Wi-Fi can then reach your Tailscale devices, and you can send all of their Internet traffic through one of them: an exit node, such as a computer or router at home.' ]),
+			E('ol', { 'class': 'roam-small', 'style': 'margin:0 0 12px 18px;padding:0' }, [
+				E('li', {}, [ 'Click Connect. A sign-in link (and a QR code for your phone) appears on the Tailscale card.' ]),
+				E('li', {}, [ 'Sign in with your Tailscale account and approve this router.' ]),
+				E('li', {}, [ 'Optional: choose an exit node. A device offers itself as one in its Tailscale settings ("Run as exit node"), and you allow it in the Tailscale admin console.' ])
+			]),
+			E('label', { 'class': 'roam-field-label' }, [ 'Name in Tailscale' ]), name,
+			E('details', { 'style': 'margin-top:10px' }, [
+				E('summary', { 'class': 'roam-small' }, [ 'Use an auth key instead of signing in' ]),
+				E('p', { 'class': 'roam-muted roam-small' }, [ 'Create one in the Tailscale admin console (Settings › Keys). It is used once, to sign in, and not kept.' ]),
+				key
+			]),
+			err,
+			E('div', { 'class': 'right', 'style': 'margin-top:14px' }, [
+				E('button', { 'class': 'btn', 'click': ui.hideModal }, [ 'Cancel' ]), ' ',
+				E('button', { 'class': 'btn cbi-button-action', 'click': () => {
+					const n = name.value.trim().toLowerCase();
+					if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(n)) return showErr('Name: letters, digits and hyphens (not at the start or end), up to 63.');
+					const k = key.value.trim();
+					if (k && !/^tskey-[A-Za-z0-9_-]{10,250}$/.test(k)) return showErr('That is not a Tailscale auth key. It starts with tskey-.');
+					return this.addTailscale(n, k).then((m) => m ? showErr(m) : null);
+				} }, [ 'Connect' ])
+			])
+		]);
+		name.focus();
+	},
+
+	/* -> a promise of null, or what went wrong (shown in the dialog). */
+	addTailscale(name, key) {
+		const pre = key
+			? fs.exec_direct(TSH, [ 'key', key ], 'json').catch(() => ({ ok: false, error: 'The router could not take the auth key.' }))
+			: Promise.resolve({ ok: true });
+		return pre.then((r) => {
+			if (!r || !r.ok) return (r && r.error) || 'The router could not take the auth key.';
+			ui.hideModal();
+			fresh('network', 'interface', TS);
+			uci.set('network', TS, 'proto', 'tailscale');
+			uci.set('network', TS, 'client_name', name);
+			attachZone(TS);
+			onlyVpn(TS);
+			vs.begin(TS);
+			return rc.apply().then(() => null);
+		});
+	},
+
+	exitNodeModal(status) {
+		const t = (status && status.tailscale) || {};
+		const cur = uci.get('network', TS, 'exit_node') || '';
+		const exits = (t.exits || []).slice();
+		if (cur && !exits.some((e) => e.ip == cur)) exits.push({ ip: cur, name: '', online: false });
+		const sel = E('select', { 'style': 'width:100%' }, [ E('option', { 'value': '' }, [ 'None: only reach my Tailscale devices' ]) ].concat(
+			exits.map((e) => E('option', { 'value': e.ip }, [ (e.name || e.ip) + (e.name ? ' (' + e.ip + ')' : '') + (e.online ? '' : ' – offline') ]))));
+		sel.value = cur;
+		ui.showModal('Exit node', [
+			E('p', {}, [ 'With an exit node, all Internet traffic of the devices on this router goes through that Tailscale device, and websites see its Internet connection. Without one, only traffic to your Tailscale devices uses Tailscale.' ]),
+			exits.length ? '' : E('p', { 'class': 'roam-muted roam-small' }, [ 'None of your Tailscale devices offers itself as an exit node yet. On the device: Tailscale › Run as exit node; then allow it in the Tailscale admin console (Machines › … › Edit route settings).' ]),
+			E('p', {}, [ sel ]),
+			E('div', { 'class': 'right' }, [
+				E('button', { 'class': 'btn', 'click': ui.hideModal }, [ 'Cancel' ]), ' ',
+				E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, () => {
+					if (sel.value == cur) return ui.hideModal();
+					if (sel.value) uci.set('network', TS, 'exit_node', sel.value); else uci.unset('network', TS, 'exit_node');
+					ui.hideModal();
+					vs.begin(TS);
+					return rc.apply();
+				}) }, [ 'Save' ])
+			])
+		]);
+	},
+
+	/* The sign-in link as a QR code (asked of the router once per link). */
+	signinQr(url) {
+		const box = E('div', { 'style': 'width:132px;height:132px;background:#fff;padding:6px;border-radius:8px;flex:none' });
+		const fill = (svg) => { box.innerHTML = svg; const s = box.querySelector('svg'); if (s) { s.setAttribute('width', '100%'); s.setAttribute('height', '100%'); } };
+		if (this.tsQr && this.tsQr.url == url) { if (this.tsQr.svg) fill(this.tsQr.svg); else box.style.display = 'none'; return box; }
+		this.tsQr = { url: url, svg: '' };
+		box.style.display = 'none';
+		L.resolveDefault(fs.exec(TSH, [ 'qr' ]), {}).then((r) => {
+			const svg = (r && r.code == 0 && /<svg/.test(r.stdout || '')) ? r.stdout : '';
+			if (!svg || this.tsQr.url != url) return;
+			this.tsQr.svg = svg; fill(svg); box.style.display = '';
+		});
+		return box;
+	},
+
+	tailscaleCard(status) {
+		const t = (status && status.tailscale) || {};
+		const sec = uci.get('network', TS);
+		if (!sec)
+			return rc.card({ icon: 'globe', title: 'Tailscale', off: true, pill: 'Not set up',
+				body: [ E('p', { 'class': 'roam-muted' }, [ 'Join this router to your Tailscale network. Reach your own devices from anywhere, or send all traffic through one of them (an exit node, such as a computer at home). Works behind hotel and mobile networks, no port forwarding needed.' ]) ],
+				actions: [ E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, 'tailscaleModal') }, [ 'Connect Tailscale' ]) ] });
+
+		const on = sec.disabled != '1';
+		const want = sec.exit_node || '';
+		const signin = on && t.state == 'NeedsLogin';
+		const running = on && t.state == 'Running' && t.up;
+		const live = on && vs.live(TS, status);
+		const failed = (vs.progress(TS, status) || {}).failed;
+		const ex = t.exit_node;
+		const label = !on ? 'Off' : signin ? 'Sign-in needed' : live ? (want ? 'Protected' : 'Connected') : failed ? 'Not connected' : 'Connecting';
+		const cls = !on ? '' : live ? 'ok' : (failed ? 'bad' : 'warn');
+		const body = [];
+		if (signin && t.auth_url) {
+			body.push(E('p', {}, [ 'Sign in to Tailscale to add this router to your network:' ]));
+			body.push(E('div', { 'style': 'display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px' }, [
+				this.signinQr(t.auth_url),
+				E('div', { 'class': 'roam-small roam-muted', 'style': 'flex:1;min-width:160px' }, [
+					E('a', { 'class': 'btn cbi-button-action', 'href': t.auth_url, 'target': '_blank', 'rel': 'noopener' }, [ 'Open the sign-in page' ]),
+					E('p', {}, [ 'Or scan the code with your phone. The card updates once you have signed in.' ]) ])
+			]));
+		} else if (signin)
+			body.push(E('p', { 'class': 'roam-muted' }, [ 'Getting a sign-in link from Tailscale…' ]));
+		body.push(rc.kv([
+			[ 'Tailnet', t.tailnet || null ],
+			[ 'This router', running && t.ip ? (t.name || sec.client_name || '') + ' · ' + t.ip : null ],
+			[ 'Exit node', !want ? 'None (Internet traffic goes out directly)'
+				: ((ex && ex.name) || ((t.exits || []).filter((e) => e.ip == want)[0] || {}).name || want) + (running && ex && !ex.online ? ' – offline' : '') ]
+		]));
+		if (on && killswitchOn() && !want)
+			body.push(E('p', { 'class': 'roam-small roam-drop-err', 'style': 'margin-top:10px' }, [ 'The kill switch is on: without an exit node, your devices have no Internet. Choose an exit node, or turn the kill switch off.' ]));
+		else if (running && want && ex && !ex.online)
+			body.push(E('p', { 'class': 'roam-muted roam-small', 'style': 'margin-top:10px' }, [ 'The exit node is offline: Internet traffic waits for it. Check that the device is on and still runs as an exit node, or choose another.' ]));
+		if (on && t.error) body.push(E('p', { 'class': 'roam-small roam-drop-err', 'style': 'margin-top:10px' }, [ t.error ]));
+		else if (!signin) body.push(this.progressLine(TS, status));
+
+		return rc.card({ icon: 'globe', title: 'Tailscale', off: !live, pill: label, pillClass: cls, body: body,
+			actions: [
+				running ? E('button', { 'class': 'btn cbi-button', 'click': ui.createHandlerFn(this, () => this.exitNodeModal(status)) }, [ 'Exit node…' ]) : '',
+				E('button', { 'class': 'btn ' + (on ? 'cbi-button' : 'cbi-button-action'), 'click': ui.createHandlerFn(this, () => this.toggle(TS, !on)) }, [ on ? 'Turn off' : 'Turn on' ]),
+				E('button', { 'class': 'btn cbi-button-negative', 'click': ui.createHandlerFn(this, () => {
+					if (!confirm('Remove Tailscale? This router signs out of your Tailscale network. To connect again you sign in again.')) return;
+					return this.removeVpn(TS);
+				}) }, [ 'Remove' ])
+			] });
+	},
+
 	killswitchCard() {
-		if (!uci.get('network', IFACE) && !uci.get('network', TP)) return null;
+		if (!VPNS.some((n) => uci.get('network', n))) return null;
 		const ks = killswitchOn();
 		return rc.card({ icon: 'lock', title: 'Kill switch', pill: ks ? 'On' : 'Off', pillClass: ks ? 'ok' : '', body: [
 			E('p', { 'class': 'roam-muted' }, [ ks
@@ -548,6 +702,7 @@ return view.extend({
 		let status = data[1];
 		const holder = E('div', { 'class': 'roam-drop-card' }, [ this.statusCard(status) ]);
 		const tpHolder = E('div', {}, [ this.teleportCard(status) ]);
+		const tsHolder = E('div', {}, [ this.tailscaleCard(status) ]);
 		const ksHolder = E('div', {}, [ this.killswitchCard() || '' ]);
 		this.dropTarget(holder);
 		poll.add(() => vs.status().then((s) => {
@@ -556,6 +711,7 @@ return view.extend({
 			vs.track(status);
 			this.show(holder, this.statusCard(status));
 			this.show(tpHolder, this.teleportCard(status));
+			this.show(tsHolder, this.tailscaleCard(status));
 			this.show(ksHolder, this.killswitchCard());
 		}), 2);
 
@@ -563,6 +719,7 @@ return view.extend({
 			E('p', { 'class': 'roam-intro' }, [ 'Protect your traffic on untrusted networks. When the VPN is on, every device on your Wi-Fi uses it automatically.' ]),
 			E('div', { 'class': 'roam-grid' }, [
 				holder,
+				tsHolder,
 				tpHolder,
 				ksHolder,
 				rc.card({ icon: 'lock', title: 'More VPN options', body: [

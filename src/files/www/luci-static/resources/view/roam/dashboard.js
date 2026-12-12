@@ -18,7 +18,7 @@ const PORTAL = '/usr/libexec/roam/portal';
 const SIGNIN_PAGE = 'http://neverssl.com';
 
 const UPLINKS = {
-	wan: 'Ethernet', wwan: 'Repeater', tether: 'USB tethering', tether_ios: 'iPhone tethering', wgclient: 'WireGuard VPN', teleport: 'UniFi Teleport'
+	wan: 'Ethernet', wwan: 'Repeater', tether: 'USB tethering', tether_ios: 'iPhone tethering', wgclient: 'WireGuard VPN', teleport: 'UniFi Teleport', tailscale: 'Tailscale'
 };
 
 return view.extend({
@@ -51,7 +51,7 @@ return view.extend({
 		nets.forEach((n) => byName[n.getName()] = n);
 
 		/* ---- Internet ---- */
-		const wan = wans.filter((n) => n.getName() != 'wgclient' && n.getName() != 'teleport')[0] || wans[0];
+		const wan = wans.filter((n) => [ 'wgclient', 'teleport', 'tailscale' ].indexOf(n.getName()) < 0)[0] || wans[0];
 		let inet;
 		if (wan) {
 			const name = wan.getName();
@@ -64,7 +64,7 @@ return view.extend({
 			const blocked = portal.state == 'portal' || portal.state == 'offline' || portal.signin_ip;
 			inet = rc.card({ icon: 'globe', badge: isp.badge(provider), title: 'Internet', pill: portal.signin_ip ? 'Signing in' : portal.state == 'portal' ? 'Sign-in needed' : portal.state == 'offline' ? 'No Internet' : 'Connected',
 				pillClass: blocked ? 'warn' : 'ok', body: [
-				E('div', { 'class': 'roam-big', 'style': 'margin-bottom:10px' }, [ via ]),
+				E('div', { 'class': 'roam-net', 'style': 'margin-bottom:10px' }, [ via ]),
 				signin,
 				rc.kv(isp.rows(provider).concat([
 					[ 'Local IP', wan.getIPAddr() ],
@@ -128,10 +128,27 @@ return view.extend({
 			vpnText = wgLive ? 'All traffic goes through your home UniFi gateway' + (tps.console ? ' (' + tps.console + ')' : '') + ' with UniFi Teleport.'
 				: 'UniFi Teleport is connecting to your home gateway.';
 		} else if (tp && !wgOn) vpnSet = true;
+		/* Tailscale, when it is the VPN in use: "Protected" only with an exit node (without
+		   one, only traffic to the owner's Tailscale devices uses it). */
+		const ts = uci.get('network', 'tailscale');
+		let livePill = 'Protected', livePillClass = 'ok';
+		if (ts && ts.disabled != '1') {
+			vpnOn = vpnSet = true;
+			const t = (vpn && vpn.tailscale) || {}, exitNode = !!ts.exit_node;
+			const exName = (t.exit_node && t.exit_node.name) || '';
+			wgLive = vs.live('tailscale', vpn);
+			if (!exitNode) livePill = 'Connected';
+			vpnText = t.state == 'NeedsLogin' ? 'Tailscale is waiting for you to sign in (VPN page).'
+				: !wgLive ? (exitNode ? 'Tailscale is connecting to its exit node.' : 'Tailscale is connecting.')
+				: exitNode ? 'All traffic goes through your Tailscale exit node' + (exName ? ' (' + exName + ')' : '') + '.'
+				: 'Connected to your Tailscale network. Other Internet traffic goes out directly (no exit node).';
+			if (t.state == 'NeedsLogin') livePillClass = 'warn';
+		} else if (ts && !vpnOn) vpnSet = true;
+		const anyVpn = !!(wg || tp || ts);
 		const vpnCard = rc.card({ icon: 'shield', title: 'VPN', off: !wgLive,
-			pill: !vpnSet ? 'Not set up' : (wgLive ? 'Protected' : (vpnOn ? 'Connecting' : 'Off')),
-			pillClass: !vpnSet ? '' : (wgLive ? 'ok' : (vpnOn ? 'warn' : '')), body: [
-				E('p', { 'class': 'roam-muted' }, [ (tp && !vpnOn) ? 'The VPN is off.' : vpnText ]),
+			pill: !vpnSet ? 'Not set up' : (wgLive ? livePill : (vpnOn ? 'Connecting' : 'Off')),
+			pillClass: !vpnSet ? '' : (wgLive ? livePillClass : (vpnOn ? 'warn' : '')), body: [
+				E('p', { 'class': 'roam-muted' }, [ (anyVpn && !vpnOn) ? 'The VPN is off.' : vpnText ]),
 				uci.get('roam', 'main', 'killswitch') == '1' ? E('p', { 'class': 'roam-small' }, [ E('span', { 'class': 'roam-pill ' + (wgLive ? 'ok' : 'warn') }, [ wgLive ? 'Kill switch on' : 'Kill switch on \u2013 devices offline until VPN connects' ]) ]) : ''
 			], actions: [ E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/roam/vpn') }, [ 'Manage' ]) ] });
 

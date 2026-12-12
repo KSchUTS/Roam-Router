@@ -1,7 +1,8 @@
 #!/bin/sh
 # Roam VPN kill switch.
 #   killswitch on    devices (LAN, guest, smart devices) may only reach the Internet through the VPN
-#                    (WireGuard "wgclient" or UniFi Teleport "teleport"); if it is down,
+#                    (WireGuard "wgclient", UniFi Teleport "teleport" or Tailscale "tailscale"
+#                    with an exit node); if it is down,
 #                    their traffic is dropped.
 #   killswitch off   back to normal (VPN, if on, still used; no blocking).
 #   killswitch status
@@ -14,7 +15,7 @@
 
 . /lib/functions.sh
 
-VPN_IFACES="wgclient teleport"
+VPN_IFACES="wgclient teleport tailscale"
 PEER=wgclient_peer
 UPLINKS="wan wwan tether tether_ios"
 FALLBACK_DNS="9.9.9.9 1.1.1.1"

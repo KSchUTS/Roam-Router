@@ -1,0 +1,15 @@
+#!/bin/sh
+# Tailscale (VPN page): tailscaled runs only while Tailscale is in use (started by
+# /usr/libexec/roam/tailscale), and logs to the system log only what goes wrong.
+[ -x /etc/init.d/tailscale ] || exit 0
+/etc/init.d/tailscale disable 2>/dev/null
+uci -q set tailscale.settings.log_stdout='0'
+uci -q commit tailscale
+# Names of the owner's Tailscale devices (MagicDNS, <device>.<tailnet>.ts.net) for the
+# devices on this router: asked of Tailscale's own resolver (reached through tailscale0).
+uci -q del_list dhcp.@dnsmasq[0].server='/ts.net/100.100.100.100'
+uci add_list dhcp.@dnsmasq[0].server='/ts.net/100.100.100.100'
+uci -q del_list dhcp.@dnsmasq[0].rebind_domain='ts.net'
+uci add_list dhcp.@dnsmasq[0].rebind_domain='ts.net'
+uci commit dhcp
+exit 0

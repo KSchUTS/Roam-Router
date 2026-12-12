@@ -14,7 +14,7 @@
 
 . /lib/functions/network.sh
 
-UPLINKS4="wan wwan tether tether_ios wgclient teleport"
+UPLINKS4="wan wwan tether tether_ios wgclient teleport tailscale"
 UPLINKS6="wan6"
 INIT=/etc/init.d/banip
 RT=/var/run/banIP/banIP.runtime.json
@@ -33,7 +33,7 @@ want() {
 		ifs4="$ifs4 $i"
 		d=""; network_get_device d $i
 		[ -n "$d" ] || d=$(uci -q get network.$i.device)
-		case "$i" in teleport|wgclient) d=${d:-$i} ;; esac
+		case "$i" in teleport|wgclient) d=${d:-$i} ;; tailscale) d=${d:-tailscale0} ;; esac
 		case "$d" in ''|@*|br-lan|br-guest) ;; *) devs="$devs $d" ;; esac
 	done
 	for i in $UPLINKS6; do exists $i && ifs6="$ifs6 $i"; done

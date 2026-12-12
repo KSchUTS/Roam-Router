@@ -223,7 +223,7 @@ return view.extend({
 
 		const body = [];
 		if (enabled)
-			body.push(E('div', { 'class': 'roam-big', 'style': 'margin-bottom:10px' }, [ s.ssid ]));
+			body.push(E('div', { 'class': 'roam-net', 'style': 'margin-bottom:10px' }, [ s.ssid ]));
 		else
 			body.push(E('p', { 'class': 'roam-muted' }, [ 'Connect this router to an existing Wi-Fi network (hotel, home, phone hotspot) and share it with your devices.' ]));
 		if (enabled)

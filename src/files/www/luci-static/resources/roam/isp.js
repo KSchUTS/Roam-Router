@@ -6,7 +6,7 @@
 /* Who the Internet sees: the provider, or the VPN's exit once it is connected.
    /usr/libexec/roam/isp (Internet page and Dashboard) */
 
-const VPN = { wgclient: 'WireGuard', teleport: 'UniFi Teleport' };
+const VPN = { wgclient: 'WireGuard', teleport: 'UniFi Teleport', tailscale: 'Tailscale' };
 
 return baseclass.extend({
 	/* what: 'status' (default) or 'refresh'; null if the router does not answer */

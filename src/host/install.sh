@@ -83,7 +83,8 @@ chmod 755 /usr/local/lib/roam/lxc-start-host /usr/local/lib/roam/lxc-stop-host /
 	/usr/local/lib/roam/clock-jump /usr/local/lib/roam/roam-update /usr/local/lib/roam/apps-images \
 	/usr/local/lib/roam/plex-gate /usr/local/lib/roam/plex-link /usr/local/lib/roam/apps-profile \
 	/usr/local/lib/roam/jellyfin-gate /usr/local/lib/roam/jellyfin-setup \
-	/usr/local/lib/roam/photos-gate /usr/local/lib/roam/photos-setup
+	/usr/local/lib/roam/photos-gate /usr/local/lib/roam/photos-setup \
+	/usr/local/lib/roam/games-gate /usr/local/lib/roam/games-ctl
 # Settings the updater (roam-update) reuses; other lines (e.g. ROAM_UPDATE_BASE) are kept.
 mkdir -p /etc/roam
 { grep -vE '^(ETH|APPS)=' /etc/roam/host.conf 2>/dev/null || true; echo "ETH=$ETH"; echo "APPS=$APPS"; } > /etc/roam/host.conf.new
@@ -154,7 +155,8 @@ PHOTOS_DB_PASSWORD=$(openssl rand -hex 24)
 PLEX_CLAIM=$PLEX_CLAIM
 # Plex starts only once linked to a Plex account, Jellyfin and Roam-Photos once turned on
 # and set up (usr/local/lib/roam/plex-gate, jellyfin-gate, photos-gate). Roam-Photos sets
-# PHOTOS (its folder on a USB drive) when it is first turned on.
+# PHOTOS (its folder on a USB drive) when it is first turned on. Games is off whenever the
+# Pi starts and runs once turned on (games-gate, games-ctl).
 COMPOSE_PROFILES=
 EOT
 		chmod 600 $A/.env
@@ -212,7 +214,7 @@ init_romm_db() {
 
 systemctl daemon-reload
 systemctl enable roam-router.service roam-update.path >/dev/null
-(( APPS )) && systemctl enable docker.service roam-apps.service roam-plex.path roam-jellyfin.path roam-photos.path roam-photos-status.timer roam-clock-jump.service roam-clock-jump.timer >/dev/null
+(( APPS )) && systemctl enable docker.service roam-apps.service roam-plex.path roam-jellyfin.path roam-photos.path roam-games.path roam-photos-status.timer roam-clock-jump.service roam-clock-jump.timer >/dev/null
 if (( APPS )); then
 	progress "setting up the game library database"
 	init_romm_db
@@ -237,7 +239,8 @@ cat <<EOT
 == Done. Reboot to switch over:  sudo reboot
 After the reboot the Pi is the router. Connect to its Wi-Fi (or Ethernet port), then open:
   router   http://192.168.8.1
-  games    http://games.lan          (RomM; create the admin account on first visit)
+  games    http://games.lan          (RomM; off at start: turn it on in the router's Apps page,
+                                      then create its admin account on the first visit)
   plex     http://plex.lan:32400/web
   jellyfin http://jellyfin.lan:8096   (turn it on in the router's Apps page)
   Pi (SSH) ssh $OWNER@192.168.8.2

@@ -1,0 +1,34 @@
+#!/bin/bash
+# Games (RomM and its database) is off whenever the Pi starts: it takes memory and CPU the
+# router and the other apps can use, and is only wanted now and then. The owner turns it
+# on from the router's Apps page (games-ctl); it then runs until turned off or the Pi
+# restarts. An apps restart while the Pi stays on (an update) keeps it as it was.
+#   games-gate          before the apps start (roam-apps.service)
+#   games-gate state    print on | off
+# The router's Apps page shows the result (/etc/roam-games-status inside the router).
+A=/opt/roam-apps; BOOTED=/run/roam-games-gate
+STATUS=/var/lib/lxc/roam/rootfs/etc/roam-games-status
+
+status() {   # status <state>
+	[[ -d ${STATUS%/*} ]] && printf '{"state":"%s","error":"","time":%s}\n' "$1" "$(date +%s)" > "$STATUS"
+	return 0
+}
+
+case "${1:-}" in
+state) /usr/local/lib/roam/apps-profile has games && echo on || echo off ;;
+'')
+	# /run is emptied at every start of the Pi: the first run after it switches Games off.
+	if [[ ! -e $BOOTED ]]; then
+		: > "$BOOTED"
+		/usr/local/lib/roam/apps-profile off games
+	fi
+	if /usr/local/lib/roam/apps-profile has games; then
+		status on
+	else
+		status off
+		# (installed before Games was off at start: stop what is already running)
+		(cd $A && docker compose stop romm romm-db) >/dev/null 2>&1
+	fi ;;
+*) echo "usage: $0 [state]" >&2; exit 1 ;;
+esac
+exit 0

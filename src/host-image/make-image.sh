@@ -75,7 +75,7 @@ ln -sf ../roam-firstboot.service $R/etc/systemd/system/multi-user.target.wants/r
 # Pi 5: Pi OS boots a 16 KB-page kernel there, and the OpenWrt router container's programs
 # crash on it (init segfaults). Use the standard 4 KB-page kernel on the Pi 5; also switch on
 # the PCIe connector for HATs without an ID chip (Ethernet / Wi-Fi card HATs).
-grep -q '^kernel=kernel8.img' $W/boot/config.txt || printf '\n[pi5]\n# Roam: the router container (OpenWrt) needs 4 KB memory pages\nkernel=kernel8.img\n# Roam: PCIe HAT (Ethernet / Wi-Fi card)\ndtparam=pciex1\n[all]\n' >> $W/boot/config.txt
+grep -q '^kernel=kernel8.img' $W/boot/config.txt || printf '\n[pi5]\n# Roam: the router container (OpenWrt) needs 4 KB memory pages\nkernel=kernel8.img\n# Roam: PCIe connector: Ethernet / Wi-Fi card (HAT or Roam I/O board); DMA below 4 GB\n# for MT7915/MT7916 Wi-Fi cards\ndtparam=pciex1\ndtoverlay=pcie-32bit-dma-pi5\n[all]\n' >> $W/boot/config.txt
 
 echo "== First-boot settings (boot partition)"
 for f in user-data meta-data roam-options.txt; do [ -f "$BOOTF/$f" ] && cp "$BOOTF/$f" $W/boot/; done

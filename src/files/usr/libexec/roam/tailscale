@@ -1,0 +1,123 @@
+#!/bin/sh
+# Tailscale helper: the router as a device in the owner's Tailscale network (VPN page).
+#   tailscale run <iface> <name> [<exit node>]   started by netifd (proto tailscale): start
+#                          tailscaled, sign in if needed (the VPN page shows the link), bring
+#                          Tailscale up, report tailscale0 to netifd, then watch it
+#   tailscale key <key>    a one-time auth key (tskey-auth-…) for the next sign-in, instead
+#                          of the sign-in link
+#   tailscale qr           the current sign-in link as a QR code (SVG), for a phone
+#   tailscale down         disconnect (netifd teardown); tailscaled stays for a quick restart
+#   tailscale forget       sign out, remove this router from the Tailscale network's
+#                          identity store here and stop tailscaled
+# Settings: --netfilter-mode=off (the router's firewall handles tailscale0, as for the other
+# VPNs), --accept-dns=false (dnsmasq stays the resolver; *.ts.net names go to Tailscale's
+# resolver, see uci-defaults 99-roam-tailscale).
+# Problems for the VPN page: /var/run/roam-tailscale.err (one line).
+
+TS=/usr/sbin/tailscale
+KEY=/etc/tailscale/roam-authkey
+ERR=/var/run/roam-tailscale.err
+
+backend() { $TS status --json --peers=false 2>/dev/null | jsonfilter -e '@.BackendState' 2>/dev/null; }
+daemon() {   # start tailscaled (not started at boot: only while Tailscale is in use)
+	local i
+	$TS status --json --peers=false >/dev/null 2>&1 && return 0
+	/etc/init.d/tailscale start >/dev/null 2>&1
+	for i in $(seq 1 20); do
+		$TS status --json --peers=false >/dev/null 2>&1 && return 0
+		sleep 1
+	done
+	return 1
+}
+
+case "$1" in
+run)
+	iface=$2; name=$3; exit=$4
+	. /lib/functions.sh
+	. /lib/netifd/netifd-proto.sh
+	# A valid host name (letters, digits, hyphens).
+	name=$(echo "${name:-roam}" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9-]/-/g; s/^-*//; s/-*$//' | cut -c1-63)
+	set -- --reset --netfilter-mode=off --accept-dns=false --hostname="${name:-roam}"
+	case "$exit" in
+	'') ;;
+	*[!0-9a-f.:]*) logger -t tailscale "ignoring exit node '$exit' (not an address)" ;;
+	*) set -- "$@" --exit-node="$exit" --exit-node-allow-lan-access=true ;;
+	esac
+	daemon || { echo "Tailscale could not be started on the router." > $ERR; sleep 30; exit 1; }
+
+	stopping=""; child=""
+	trap 'stopping=1; [ -n "$child" ] && kill -TERM $child 2>/dev/null' TERM INT
+	pause() { sleep "$1" & child=$!; wait $child; child=""; }
+	n=0
+	while [ -z "$stopping" ]; do
+		if [ -s $KEY ]; then
+			out=$($TS up "$@" --auth-key="file:$KEY" --timeout=60s 2>&1); rc=$?
+			rm -f $KEY
+			if [ $rc != 0 ]; then
+				echo "The auth key was not accepted: $(echo "$out" | tail -n 1 | tr -d '"\\' | cut -c1-160)" > $ERR
+				logger -t tailscale "auth key refused: $out"
+				continue
+			fi
+		else
+			# Signed in: returns at once. Not signed in: Tailscale makes a sign-in link (the
+			# VPN page shows it) and this waits until the owner used it; a new link after 30 min.
+			$TS up "$@" --timeout=30m >/dev/null 2>&1 & child=$!
+			wait $child; rc=$?; child=""
+		fi
+		[ -n "$stopping" ] && exit 0
+		if [ $rc = 0 ] && [ "$(backend)" = Running ]; then
+			rm -f $ERR; break
+		fi
+		# Still waiting for the sign-in: a new link at once. Otherwise wait longer each time.
+		[ "$(backend)" = NeedsLogin ] && { pause 2; continue; }
+		n=$((n + 1)); [ $n -gt 3 ] && echo "Tailscale could not connect (tried $n times). It keeps trying." > $ERR
+		pause $(( n < 10 ? n * 10 : 120 ))
+	done
+	for i in $(seq 1 20); do ip link show tailscale0 >/dev/null 2>&1 && break; sleep 1; done
+	proto_init_update tailscale0 1
+	proto_send_update "$iface"
+	logger -t tailscale "up as $name${exit:+, exit node $exit}"
+	# Watch: tailscaled gone or signed out (its key expired): start over (netifd runs us again).
+	while [ -z "$stopping" ]; do
+		pause 20
+		[ -n "$stopping" ] && break
+		case "$(backend)" in
+		Running|Starting) ;;
+		*) logger -t tailscale "not running any more ($(backend)); restarting"; pause 10; exit 1 ;;
+		esac
+	done
+	exit 0
+	;;
+key)
+	mkdir -p /etc/tailscale; chmod 700 /etc/tailscale
+	k=$(printf '%s' "$2" | head -c 300 | tr -d ' \r\n')
+	case "$k" in
+	tskey-*) ;;
+	*) echo '{"ok":false,"error":"That is not a Tailscale auth key. It starts with tskey-."}'; exit 0 ;;
+	esac
+	case "$k" in *[!A-Za-z0-9_-]*) echo '{"ok":false,"error":"The auth key contains characters it cannot have."}'; exit 0 ;; esac
+	( umask 077; printf '%s' "$k" > $KEY.tmp ) && mv $KEY.tmp $KEY
+	rm -f $ERR
+	echo '{"ok":true}'
+	;;
+qr)
+	url=$($TS status --json --peers=false 2>/dev/null | jsonfilter -e '@.AuthURL' 2>/dev/null)
+	case "$url" in https://*) ;; *) exit 1 ;; esac
+	case "$url" in *[!A-Za-z0-9:/._?=\&%-]*) exit 1 ;; esac
+	qrencode -t SVG -m 1 -o - "$url"
+	;;
+down)
+	$TS status --json --peers=false >/dev/null 2>&1 && $TS down >/dev/null 2>&1
+	exit 0
+	;;
+forget)
+	if $TS status --json --peers=false >/dev/null 2>&1; then
+		$TS logout >/dev/null 2>&1
+	fi
+	/etc/init.d/tailscale stop >/dev/null 2>&1
+	rm -f /etc/tailscale/tailscaled.state $KEY $ERR
+	echo '{"ok":true}'
+	;;
+*)
+	echo "usage: $0 run|key|qr|down|forget" >&2; exit 1 ;;
+esac

@@ -170,7 +170,7 @@ cp /opt/roam-setup/release "$REL"; [[ -f /opt/roam-setup/release.pub ]] && cp /o
 # (roam-plex.path, roam-jellyfin.path, roam-photos.path).
 if [[ -f /opt/roam-apps/compose.yml ]]; then
 	systemctl daemon-reload
-	systemctl enable --now roam-plex.path roam-jellyfin.path roam-photos.path roam-photos-status.timer >/dev/null 2>&1
+	systemctl enable --now roam-plex.path roam-jellyfin.path roam-photos.path roam-games.path roam-photos-status.timer >/dev/null 2>&1
 	/usr/local/lib/roam/plex-gate >>"$LOG" 2>&1
 	/usr/local/lib/roam/jellyfin-gate >>"$LOG" 2>&1
 	/usr/local/lib/roam/photos-gate >>"$LOG" 2>&1

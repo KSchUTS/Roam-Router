@@ -1,0 +1,25 @@
+#!/bin/sh
+# Roam: turn Games (RomM) on the Roam host on or off (Apps page).
+#   games on | off
+#   games status      progress of the last request
+# Games is off whenever the Pi starts (host: games-gate). This hands the request to the
+# host (/etc/roam-games-request), which starts or stops it (host: games-ctl).
+# Prints JSON: {"ok":true} / {"ok":false,"error":"..."}; status: {"state":"off|starting|on|failed","error":"..."}
+
+S=/etc/roam-games-status
+R=/etc/roam-games-request
+fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 0; }
+
+case "$1" in
+status)
+	[ -s $S ] && head -n 1 $S || echo '{"state":"unknown","error":""}'
+	exit 0 ;;
+on|off) ;;
+*) fail 'Unknown command.' ;;
+esac
+grep -q '"state":"starting"' $S 2>/dev/null && [ $(( $(date +%s) - $(sed -n 's/.*"time":\([0-9]*\).*/\1/p' $S) )) -lt 600 ] &&
+	fail 'Games is already being started. Wait for it to finish.'
+[ "$1" = on ] && printf '{"state":"starting","error":"","time":%s}\n' "$(date +%s)" > $S
+echo "$1" > $R.tmp && mv $R.tmp $R
+logger -t roam "Games: $1 requested"
+echo '{"ok":true}'

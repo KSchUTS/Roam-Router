@@ -1,0 +1,42 @@
+#!/bin/bash
+# Turn Games (RomM) on or off, asked for by the router's Apps page: it writes
+# /etc/roam-games-request inside the router (one line: on | off). Games is off again
+# after the Pi restarts (games-gate).
+# Result for the Apps page: /etc/roam-games-status inside the router.
+A=/opt/roam-apps; ENV=$A/.env
+R=/var/lib/lxc/roam/rootfs/etc; REQ=$R/roam-games-request
+
+action=$(head -n 1 "$REQ" 2>/dev/null | head -c 8); rm -f "$REQ"
+status() { printf '{"state":"%s","error":"%s","time":%s}\n' "$1" "${2:-}" "$(date +%s)" > "$R/roam-games-status"; }
+compose() { (cd $A && docker compose "$@") >/dev/null 2>&1; }
+off() {
+	/usr/local/lib/roam/apps-profile off games
+	compose stop romm romm-db
+}
+
+[[ -f $ENV ]] || { status failed 'The apps are not installed on this Pi.'; exit 0; }
+
+case "$action" in
+off)
+	off; status off; logger -t roam "Games turned off" ;;
+on)
+	status starting
+	/usr/local/lib/roam/apps-profile on games
+	# RomM starts once its database is ready (compose waits for it: up to a few minutes on
+	# an SD card), then needs a little longer to answer.
+	if ! compose up -d romm-db romm; then
+		off; status failed 'Games could not be started on the Pi.'; logger -t roam "Games: start failed"; exit 0
+	fi
+	ip=$(sed -n 's/^HOST_IP=//p' "$ENV" | tail -n 1)
+	for _ in $(seq 1 90); do
+		if [[ $(curl -s -m 3 -o /dev/null -w '%{http_code}' "http://${ip:-192.168.8.2}/") =~ ^[23] ]]; then
+			status on; logger -t roam "Games turned on"; exit 0
+		fi
+		sleep 2
+	done
+	off; status failed 'Games did not answer within a few minutes. Try again; if it keeps failing, restart the Pi.'
+	logger -t roam "Games: no answer after starting" ;;
+*)
+	status failed 'Unknown request.' ;;
+esac
+exit 0

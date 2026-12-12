@@ -5,11 +5,11 @@
 //   now      router clock (the browser's may differ)
 //   uplink   is there an Internet connection below the VPN?
 //   portal   hotel sign-in state (see portal)
-//   wgclient, teleport: null if not set up, else on / up / pending / uptime + details
+//   wgclient, teleport, tailscale: null if not set up, else on / up / pending / uptime + details
 'use strict';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
-import { popen, readfile } from 'fs';
+import { popen, readfile, access } from 'fs';
 
 const uci = cursor(), ubus = connect();
 uci.load('network');
@@ -29,7 +29,7 @@ function base(name) {
 
 const out = { now: time(), uplink: false, portal: read_json('/var/run/roam-portal.json').state ?? '' };
 for (let i in ifaces)
-	if (i.up && !(i.interface in [ 'wgclient', 'teleport' ]))
+	if (i.up && !(i.interface in [ 'wgclient', 'teleport', 'tailscale' ]))
 		for (let r in (i.route ?? []))
 			if (r.target == '0.0.0.0' && r.mask == 0) out.uplink = true;
 
@@ -52,5 +52,42 @@ if (out.teleport) {
 	const t = read_json('/var/run/teleport.json');
 	for (let k in [ 'state', 'console', 'client_ip', 'error', 'updated', 'connected' ]) out.teleport[k] = t[k];
 	out.teleport.pairing = !!uci.get('network', 'teleport', 'invite');
+}
+// Tailscale: what tailscaled reports (only while it runs, see /usr/libexec/roam/tailscale).
+//   state     NeedsLogin | Starting | Running | Stopped | NoState ('' while tailscaled is not running)
+//   auth_url  the sign-in link while it waits for one; error: the helper's last problem
+//   ip, name, tailnet, exit_node {ip, name, online}, exits [{ip, name, online}] (exit nodes offered)
+out.tailscale = base('tailscale');
+if (out.tailscale) {
+	const t = out.tailscale;
+	t.exit_node_want = uci.get('network', 'tailscale', 'exit_node') ?? '';
+	t.error = trim(readfile('/var/run/roam-tailscale.err') ?? '');
+	t.state = '';
+	let st = null;
+	if (access('/var/run/tailscale/tailscaled.sock')) {
+		const p = popen('/usr/sbin/tailscale status --json 2>/dev/null', 'r');
+		if (p) { try { st = json(p.read('all') || 'null'); } catch (e) { st = null; } p.close(); }
+	}
+	if (st) {
+		const ip4 = (l) => filter(map(l ?? [], (a) => split(a, '/')[0]), (a) => index(a, '.') > 0)[0] ?? '';
+		t.state = st.BackendState ?? '';
+		t.auth_url = st.AuthURL ?? '';
+		t.ip = ip4(st.Self?.TailscaleIPs);
+		t.name = st.Self?.HostName ?? '';
+		t.tailnet = st.CurrentTailnet?.Name ?? '';
+		t.exits = [];
+		let ex = null;
+		for (let k, v in (st.Peer ?? {})) {
+			const e = { ip: ip4(v.TailscaleIPs), name: v.HostName ?? '', online: !!v.Online };
+			if (v.ExitNodeOption) push(t.exits, e);
+			if (v.ExitNode) ex = e;
+		}
+		t.exits = sort(t.exits, (a, b) => (a.name < b.name) ? -1 : (a.name > b.name) ? 1 : 0);
+		if (st.ExitNodeStatus) {
+			ex = ex ?? { ip: ip4(st.ExitNodeStatus.TailscaleIPs), name: '' };
+			ex.online = !!st.ExitNodeStatus.Online;
+		}
+		t.exit_node = ex;
+	}
 }
 print(out, '\n');

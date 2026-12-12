@@ -55,6 +55,9 @@ vpn_waiting() {   # is a VPN on that does not answer?
 	fi
 	[ "$(uci -q get network.teleport.proto)" = teleport ] && [ "$(uci -q get network.teleport.disabled)" != 1 ] &&
 		! grep -q '"state":"connected"' /var/run/teleport.json 2>/dev/null && return 0
+	[ "$(uci -q get network.tailscale.proto)" = tailscale ] && [ "$(uci -q get network.tailscale.disabled)" != 1 ] &&
+		[ -n "$(uci -q get network.tailscale.exit_node)" ] &&
+		[ "$(tailscale status --json --peers=false 2>/dev/null | jsonfilter -e '@.ExitNodeStatus.Online')" != true ] && return 0
 	return 1
 }
 

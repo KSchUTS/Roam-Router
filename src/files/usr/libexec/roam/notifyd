@@ -64,6 +64,11 @@ vpn_state() {
 		grep -q '"state":"connected"' /tmp/run/teleport.json 2>/dev/null && echo "UniFi Teleport up" || echo "UniFi Teleport down"
 		return
 	fi
+	if [ "$(uci -q get network.tailscale.proto)" = tailscale ] && [ "$(uci -q get network.tailscale.disabled)" != 1 ] &&
+	   [ -n "$(uci -q get network.tailscale.exit_node)" ]; then
+		[ "$(tailscale status --json --peers=false 2>/dev/null | jsonfilter -e '@.ExitNodeStatus.Online')" = true ] && echo "Tailscale up" || echo "Tailscale down"
+		return
+	fi
 	if [ "$(uci -q get network.wgclient.proto)" = wireguard ] && [ "$(uci -q get network.wgclient.disabled)" != 1 ]; then
 		hs=$(wg show wgclient latest-handshakes 2>/dev/null | awk '{print $2; exit}')
 		now=$(date +%s)

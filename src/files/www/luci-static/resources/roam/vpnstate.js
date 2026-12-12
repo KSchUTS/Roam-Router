@@ -8,8 +8,8 @@
    remembered in this browser tab (sessionStorage). */
 
 const KEY = 'roam-vpn-attempt';
-const NAMES = { wgclient: 'WireGuard', teleport: 'UniFi Teleport' };
-const LIMIT = { wgclient: 45, teleport: 75 };   /* seconds until an attempt counts as failed */
+const NAMES = { wgclient: 'WireGuard', teleport: 'UniFi Teleport', tailscale: 'Tailscale' };
+const LIMIT = { wgclient: 45, teleport: 75, tailscale: 90 };   /* seconds until an attempt counts as failed */
 const FORGET = 1800;
 let wasLive = {}, quiet = false, shown = null;
 
@@ -37,6 +37,8 @@ return baseclass.extend({
 		const v = st && st[name];
 		if (!v || !v.on || !v.up) return false;
 		if (name == 'teleport') return v.state == 'connected';
+		/* Tailscale: signed in and running; with an exit node, that node answering too. */
+		if (name == 'tailscale') return v.state == 'Running' && (!v.exit_node_want || !!(v.exit_node && v.exit_node.online));
 		return v.handshake > 0 && (st.now - v.handshake) < 180;
 	},
 
@@ -51,6 +53,12 @@ return baseclass.extend({
 		const v = st[name] || {};
 		if (!st.uplink) return 'This router has no Internet connection. Check the Internet page.';
 		if (st.portal == 'portal') return 'The network wants you to sign in first. Use the sign-in button on the Dashboard.';
+		if (name == 'tailscale') {
+			if (v.state == 'NeedsLogin') return 'Sign in with the link on the Tailscale card (VPN page).';
+			if (v.error) return v.error;
+			if (v.state == 'Running' && v.exit_node_want) return 'The exit node does not answer. Check that it is on and still runs as an exit node.';
+			return 'Tailscale has not connected yet.';
+		}
 		if (name == 'teleport') {
 			if (v.state == 'refused') return 'Your UniFi gateway no longer accepts this router. Add a new invite link.';
 			if (v.state == 'error') return /\b4\d\d\b|ACCESS_GRANTED|invite/i.test(v.error || '')

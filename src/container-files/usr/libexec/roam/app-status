@@ -6,6 +6,8 @@
 # plex_off: Plex is installed but stopped until it is linked (the host's plex-gate);
 # plex_link: progress of a link request (off|linking|linked|failed, plex_error).
 # jellyfin_state: off until turned on from the Apps page (off|starting|on|failed, jellyfin_error).
+# games_state: Games (RomM) is off whenever the Pi starts, until turned on from the Apps page
+# (off|starting|on|failed|unknown, games_error; unknown: a host from before that).
 # photos: Roam-Photos (Immich) answers; photos_status: the host's report (state off|starting|
 # on|missing|failed, error, step, setup, drive {mounted, size, free, fs, hdd, model},
 # power {max_current, overcurrent}), see /usr/libexec/roam/photos.
@@ -36,10 +38,12 @@ off=false; [ "$plex" = false ] && case "$link" in off|failed) off=true ;; esac
 jst=$(sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' /etc/roam-jellyfin-status 2>/dev/null | head -n 1)
 jset=false; grep -q '"setup":true' /etc/roam-jellyfin-status 2>/dev/null && jset=true
 jerr=$(sed -n 's/.*"error":"\([^"\\]*\)".*/\1/p' /etc/roam-jellyfin-status 2>/dev/null | head -n 1)
+gst=$(sed -n 's/.*"state":"\([a-z]*\)".*/\1/p' /etc/roam-games-status 2>/dev/null | head -n 1)
+gerr=$(sed -n 's/.*"error":"\([^"\\]*\)".*/\1/p' /etc/roam-games-status 2>/dev/null | head -n 1)
 # (passed on only if it is valid JSON)
 pst='{"state":"off","setup":false}'
 jsonfilter -i /etc/roam-photos-status -e '@.state' >/dev/null 2>&1 && pst=$(head -n 1 /etc/roam-photos-status)
 setup=""
 [ -s /etc/roam-host-setup ] && setup=$(head -n 1 /etc/roam-host-setup | tr -d '"\\\r')
-printf '{"host":%s,"games":%s,"plex":%s,"plex_claimed":%s,"plex_off":%s,"plex_link":"%s","plex_error":"%s","jellyfin":%s,"jellyfin_state":"%s","jellyfin_error":"%s","jellyfin_setup":%s,"photos":%s,"photos_status":%s,"setup":"%s"}\n' \
-	"$host" "$games" "$plex" "$claimed" "$off" "${link:-unknown}" "$perr" "$jf" "${jst:-off}" "$jerr" "$jset" "$ph" "$pst" "$setup"
+printf '{"host":%s,"games":%s,"games_state":"%s","games_error":"%s","plex":%s,"plex_claimed":%s,"plex_off":%s,"plex_link":"%s","plex_error":"%s","jellyfin":%s,"jellyfin_state":"%s","jellyfin_error":"%s","jellyfin_setup":%s,"photos":%s,"photos_status":%s,"setup":"%s"}\n' \
+	"$host" "$games" "${gst:-unknown}" "$gerr" "$plex" "$claimed" "$off" "${link:-unknown}" "$perr" "$jf" "${jst:-off}" "$jerr" "$jset" "$ph" "$pst" "$setup"

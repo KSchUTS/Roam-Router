@@ -6,7 +6,7 @@
 #   isp refresh   the same, with a new lookup
 #
 #   state: online | checking | vpn (a VPN that does not answer yet) | portal (hotel sign-in)
-#          | offline | failed        via: "" (direct), wgclient or teleport
+#          | offline | failed        via: "" (direct), wgclient, teleport or tailscale
 #
 # The address comes from Cloudflare, over HTTPS; the provider's name from Team Cymru's DNS
 # directory of networks (asked for the surrounding /24, not for the address itself). Only
@@ -38,6 +38,10 @@ way() {   # the way out: VIA, DEV, KEY; STATE if nothing can be asked now
 		teleport)
 			VIA=teleport
 			grep -q '"state":"connected"' /var/run/teleport.json 2>/dev/null || STATE=vpn ;;
+		tailscale0)
+			# Through a Tailscale exit node (tailscaled's policy routing).
+			VIA=tailscale
+			[ "$(tailscale status --json --peers=false 2>/dev/null | jsonfilter -e '@.ExitNodeStatus.Online')" = true ] || STATE=vpn ;;
 		*)
 			[ "$(jsonfilter -i /var/run/roam-portal.json -e '@.state' 2>/dev/null)" = portal ] && STATE=portal ;;
 	esac

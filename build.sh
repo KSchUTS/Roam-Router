@@ -189,6 +189,8 @@ PKGS=(
   avahi-nodbus-daemon
   # Update downloads (uclient-fetch hangs on github.com):
   curl
+  # Tailscale (VPN page; tailscaled runs only while it is in use):
+  tailscale
 )
 # Pi 5 / CM5: PCIe HAT parts. RTL8125 2.5G Ethernet (ZP596 HAT) and the common M.2 Wi-Fi
 # cards: MediaTek MT7915/7916 and MT7921/7922, Intel, Qualcomm Atheros, Realtek.
@@ -204,7 +206,7 @@ if (( CONTAINER )); then
   PKGS=(luci luci-ssl -wpad-basic-mbedtls wpad-mbedtls wifi-scripts iwinfo iw
         luci-proto-wireguard wireguard-tools qrencode luci-app-openvpn openvpn-mbedtls
         https-dns-proxy luci-app-https-dns-proxy msmtp banip luci-app-banip
-        adblock luci-app-adblock avahi-nodbus-daemon curl)
+        adblock luci-app-adblock avahi-nodbus-daemon curl tailscale)
 fi
 
 IBNAME="openwrt-imagebuilder-$VER-$TGTN.Linux-x86_64"
@@ -253,10 +255,14 @@ chmod 0755 "$STAGE/lib/netifd/proto/teleport.sh" "$STAGE/lib/netifd/teleport-hoo
 "$HERE/src/sdk/build-pkgs.sh" "$VER" "$TGT" "$WORK" "$IB/packages"
 
 mkdir -p "$IB/tmp"
-# Pi 5: switch on the PCIe connector for HATs without an ID chip (the ZP596 has none).
+# Pi 5: switch on the PCIe connector for HATs and the Roam I/O board (no ID chip), and
+# keep PCIe DMA below 4 GB: MT7915/MT7916 Wi-Fi cards (and some others) fail without it.
+# The block is rewritten each build (the Image Builder's config.txt is kept between builds).
 if [[ $MODE == rpi5 ]]; then
   CFG="$IB/target/linux/bcm27xx/image/config.txt"
-  grep -q '^dtparam=pciex1$' "$CFG" || printf '\n[pi5]\n# Roam: PCIe HAT (Ethernet / Wi-Fi card)\ndtparam=pciex1\n[all]\n' >> "$CFG"
+  sed -i -e '/^# Roam begin$/,/^# Roam end$/d' \
+         -e '/^\[pi5\]$/{N;N;N;/# Roam: PCIe HAT (Ethernet \/ Wi-Fi card)\ndtparam=pciex1\n\[all\]$/d}' "$CFG"
+  printf '# Roam begin\n[pi5]\n# PCIe connector: Ethernet / Wi-Fi card (HAT or Roam I/O board)\ndtparam=pciex1\ndtoverlay=pcie-32bit-dma-pi5\n[all]\n# Roam end\n' >> "$CFG"
 fi
 make -C "$IB" image PROFILE="$PROFILE" PACKAGES="${PKGS[*]}" FILES="$STAGE" \
      EXTRA_IMAGE_NAME="roam" ROOTFS_PARTSIZE=512

@@ -53,6 +53,8 @@ return baseclass.extend({
 	/* Pill text/class for one app. st == null: not checked yet. */
 	pill(st, id) {
 		if (!st) return [ 'Checking…', '' ];
+		if (id == 'games' && st.games_state == 'starting') return [ 'Starting…', 'warn' ];
+		if (id == 'games' && !st.games && (st.games_state == 'off' || st.games_state == 'failed')) return [ 'Off', '' ];
 		if (id == 'plex' && st.plex_link == 'linking') return [ 'Linking…', 'warn' ];
 		if (id == 'plex' && st.plex_off) return [ 'Off until linked', '' ];
 		if (id == 'plex' && st.plex && st.plex_claimed === false) return [ 'Not linked', 'warn' ];
@@ -93,9 +95,9 @@ return baseclass.extend({
 
 	ph: ph,
 
-	/* Apps the owner left off (Plex not linked, Jellyfin or Roam-Photos not turned on) are not "missing". */
+	/* Apps the owner left off (Plex not linked; Games, Jellyfin or Roam-Photos not turned on) are not "missing". */
 	isOff(st, id) {
-		return !!st && ((id == 'plex' && st.plex_off) || ((id == 'jellyfin' || id == 'photos') && this.pill(st, id)[0] == 'Off'));
+		return !!st && ((id == 'plex' && st.plex_off) || ((id == 'games' || id == 'jellyfin' || id == 'photos') && this.pill(st, id)[0] == 'Off'));
 	},
 
 	/* Dashboard card. */
@@ -110,6 +112,8 @@ return baseclass.extend({
 				st && st.setup ? E('p', { 'class': 'roam-muted roam-small', 'style': 'margin:10px 0 0' }, [ 'First start: ' + st.setup ]) : '',
 				st && (st.plex_off || (st.plex && st.plex_claimed === false)) ? E('p', { 'class': 'roam-small', 'style': 'margin:10px 0 0' }, [
 					'Plex is off until you link it to your Plex account. ', E('a', { 'href': L.url('admin/roam/apps') }, [ 'Link it on the Apps page' ]), '.' ]) : '',
+				st && this.isOff(st, 'games') ? E('p', { 'class': 'roam-small', 'style': 'margin:10px 0 0' }, [
+					'Games is off (it is off whenever the router starts). ', E('a', { 'href': L.url('admin/roam/apps') }, [ 'Turn it on on the Apps page' ]), ' to play.' ]) : '',
 				st && this.isOff(st, 'jellyfin') ? E('p', { 'class': 'roam-small', 'style': 'margin:10px 0 0' }, [
 					'Jellyfin is off. ', E('a', { 'href': L.url('admin/roam/apps') }, [ 'Turn it on on the Apps page' ]), ' if you want it.' ]) : '',
 				st && this.isOff(st, 'photos') ? E('p', { 'class': 'roam-small', 'style': 'margin:10px 0 0' }, [

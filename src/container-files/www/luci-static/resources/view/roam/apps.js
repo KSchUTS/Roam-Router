@@ -10,7 +10,8 @@
 /* Apps running next to the router on the Roam host (Raspberry Pi OS + Docker). */
 
 const MORE = {
-	games: [ 'Add games: copy ROM files into the matching system folder (games/library/roms/<system>, e.g. snes, gba, psx) on the Pi, then press "Scan" in RomM.',
+	games: [ 'Off whenever the router starts, so it does not use the Pi\'s memory and power while nobody plays. Turn it on below when you want it; it runs until you turn it off or the router restarts.',
+	         'Add games: copy ROM files into the matching system folder (games/library/roms/<system>, e.g. snes, gba, psx) on the Pi, then press "Scan" in RomM.',
 	         'Controllers connect to the device you play on (USB or Bluetooth), not to the Pi.',
 	         'First visit: RomM asks you to create its admin account.' ],
 	plex: [ 'Put movies, shows and music in media/Movies, media/TV Shows and media/Music on the Pi.',
@@ -83,6 +84,39 @@ return view.extend({
 			E('div', { 'class': 'right', 'style': 'margin-top:14px' }, [ E('button', { 'class': 'btn', 'click': ui.hideModal }, [ 'Cancel' ]), ' ', btn ])
 		]);
 		code.focus();
+	},
+
+	/* Turn Games (RomM) on or off. It is off again whenever the router starts. */
+	games(on) {
+		const GM = '/usr/libexec/roam/games';
+		const err = E('div', { 'class': 'roam-drop-err', 'role': 'alert', 'style': 'display:none' });
+		const label = on ? 'Turn on' : 'Turn off';
+		const btn = E('button', { 'class': 'btn ' + (on ? 'cbi-button-action' : 'cbi-button-negative') }, [ label ]);
+		btn.addEventListener('click', () => {
+			btn.disabled = true; btn.textContent = on ? 'Starting Games…' : 'Turning off…'; err.style.display = 'none';
+			const failed = (msg) => { btn.disabled = false; btn.textContent = label; err.textContent = msg || 'That did not work.'; err.style.display = ''; };
+			/* The Pi starts RomM and its database and reports back (a minute or two). */
+			const wait = (n) => L.resolveDefault(fs.exec_direct(GM, [ 'status' ], 'json'), {}).then((s) => {
+				if (s && s.state == (on ? 'on' : 'off')) {
+					ui.hideModal();
+					ui.addNotification(null, E('p', {}, [ on ? 'Games is running. Open it from any device on this router.' : 'Games is off.' ]), 'info');
+					return this.refresh && this.refresh();
+				}
+				if (s && s.state == 'failed') return failed(s.error);
+				if (n > 200) return failed('The Pi did not answer. Check that it is on, then try again.');
+				window.setTimeout(() => wait(n + 1), 3000);
+			});
+			L.resolveDefault(fs.exec_direct(GM, [ on ? 'on' : 'off' ], 'json'), { ok: false, error: 'The router could not pass the request on.' }).then((r) => {
+				if (r && r.ok) return wait(0);
+				failed(r && r.error);
+			});
+		});
+		ui.showModal(on ? 'Turn on Games' : 'Turn off Games?', [
+			E('p', {}, [ on ? 'RomM starts with your games, saves and account as you left them. This takes a minute or two. It stays on until you turn it off or the router restarts.'
+				: 'RomM stops and frees its memory. Your games, saves and account stay; turn it on again any time.' ]),
+			err,
+			E('div', { 'class': 'right' }, [ E('button', { 'class': 'btn', 'click': ui.hideModal }, [ 'Cancel' ]), ' ', btn ])
+		]);
 	},
 
 	/* Turn Jellyfin on (the first time with a new admin account) or off. */
@@ -226,6 +260,12 @@ return view.extend({
 				actions: [
 					(a.id == 'plex' && st && st.plex_link != 'linking' && (st.plex_off || (st.plex && st.plex_claimed === false)))
 						? E('button', { 'class': 'btn cbi-button-action', 'click': () => this.linkPlex() }, [ 'Link your Plex account' ]) : '',
+					(a.id == 'games' && st && st.games_state != 'starting' && apps.isOff(st, 'games'))
+						? E('button', { 'class': 'btn cbi-button-action', 'click': () => this.games(true) }, [ 'Turn on Games' ]) : '',
+					(a.id == 'games' && st && st.games && st.games_state != 'unknown')
+						? E('button', { 'class': 'btn cbi-button', 'click': () => this.games(false) }, [ 'Turn off' ]) : '',
+					a.id == 'games' && st && st.games_state == 'failed' && st.games_error
+						? E('p', { 'class': 'roam-small roam-drop-err', 'style': 'width:100%' }, [ 'Last attempt: ' + st.games_error ]) : '',
 					(a.id == 'jellyfin' && st && st.jellyfin_state != 'starting' && apps.isOff(st, 'jellyfin'))
 						? E('button', { 'class': 'btn cbi-button-action', 'click': () => this.jellyfin(true, !st.jellyfin_setup) }, [ 'Turn on Jellyfin' ]) : '',
 					(a.id == 'jellyfin' && st && st.jellyfin)

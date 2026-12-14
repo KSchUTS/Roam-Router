@@ -1,144 +1,114 @@
-# Roam router case (v2, not printed yet)
+# Roam router case for Raspberry Pi 5 (v3, not printed yet)
 
-A 3D-printable case that fits **either a Raspberry Pi 5 or a Raspberry Pi 4** (one board at
-a time), with **two extra 2.5 Gb Ethernet ports** from USB 3 adapters and room for a
-**dedicated Wi-Fi radio**. The same base and lid print for both boards. Outside size about
-**126 × 156 × 41 mm** (width × depth × height, lid on, without feet).
+A 3D-printable case for a **Raspberry Pi 5** in which the **two extra 2.5 Gb Ethernet ports
+and the Wi-Fi card are built in, and all three connect to the Pi through its PCIe port**
+via a PCIe switch. The two new Ethernet jacks sit on the front, stacked, right beside the
+Pi's USB ports. Outside size about **114 × 93 × 51 mm** (width × depth × height, lid on,
+without feet).
 
-| Pi 5 (with M.2 Wi-Fi HAT) | Pi 4 (with a USB Wi-Fi adapter) |
+![front](img/assembly_front.png)
+
+Front panel, left to right: Pi Ethernet (1 GbE), USB 3, USB 2, then the two 2.5 GbE jacks
+stacked (board B over board A).
+
+![front panel](img/front_panel.png)
+
+| Rear | Side |
 |---|---|
-| ![Pi 5](img/assembly_front.png) | ![Pi 4](img/assembly_pi4.png) |
+| ![rear](img/assembly_rear.png) | ![side](img/assembly_frontflat.png) |
 
-Rear view and the floor seen from above (front at the bottom):
+## Wiring
 
-| Rear | Floor |
-|---|---|
-| ![rear](img/assembly_rear.png) | ![floor](img/base_top.png) |
+The Pi 5 has one PCIe lane, so a PCIe switch splits it four ways. Solid lines are PCIe
+(16-pin FFC cables), dashed orange lines are 5 V power.
 
-Files:
-- `roam_case.scad`: the parametric model (OpenSCAD 2021.01 or newer). Every size is a variable at the top.
+![wiring](img/wiring.png)
+
+Source: `wiring.dot` (`dot -Tpng -Gdpi=130 wiring.dot -o img/wiring.png`).
+
+## Files
+
+- `roam_case.scad`: parametric model (OpenSCAD 2021.01 or newer). Every size is a variable at the top.
 - `stl/roam_case_base.stl`: print upright, no supports.
-- `stl/roam_case_lid.stl`: already flipped top side down for printing, no supports.
-
-Re-export after changing a parameter:
+- `stl/roam_case_lid.stl`: already flipped top side down, no supports.
+- `wiring.dot`: the wiring diagram above.
 
 ```sh
 openscad -D 'part="base"' -o stl/roam_case_base.stl roam_case.scad
 openscad -D 'part="lid"'  -o stl/roam_case_lid.stl  roam_case.scad
 ```
 
-Open `roam_case.scad` in OpenSCAD and press F5 to see the assembly with see-through
-stand-ins. Set `board = "pi4"` or `"pi5"` to switch the stand-ins; the printed parts don't change.
+Press F5 in OpenSCAD to see the assembly with see-through stand-ins for every board.
 
-## How one case fits both boards
+## Layout
 
-The Pi 4 and Pi 5 share the board size, the mounting holes, and the positions of USB-C,
-micro HDMI and microSD. They differ in the **order of the Ethernet and USB jacks**
-(Pi 5: Ethernet, USB 3, USB 2; Pi 4: USB 2, USB 3, Ethernet). So the board sits **inside**,
-set back 64 mm from the front wall. None of its own Ethernet or USB jacks needs a cutout;
-short cables bring them to a standard front panel.
-
-- **Left wall:** USB-C power and both micro HDMI ports (direct, same place on both boards).
-- **Rear wall:** microSD slot with a finger notch.
-- **Front panel, left to right:**
-  1. Keystone: the Pi's own Ethernet port (15 cm patch cable inside).
-  2. Keystone: one of the Pi's USB ports (USB-A keystone coupler), for tethering a phone
-     or a USB stick. `ks_count = 1` drops it.
-  3. and 4. RJ45 sockets of the two USB 3 to 2.5 GbE adapters, which lie on rails
-     beside the board and plug into the Pi's two blue USB 3 ports.
-- **Lid:** grille over the board, 40 mm exhaust fan over the adapters, two RP-SMA
-  antenna holes about 130 mm apart, three M3 screws.
-
-## Dedicated Wi-Fi
-
-The Pi 4 has no PCIe connector, so the Wi-Fi radio differs by board. Both use the same
-two antenna holes in the lid.
-
-- **Pi 5:** a PCIe M.2 E-key HAT on top of the board with an MT7922 card. The lid
-  leaves about 4 mm over the card.
-- **Pi 4:** a USB Wi-Fi adapter with detachable antennas (MT7921AU, for example the Alfa
-  AWUS036AXML from the main README's tested list) lies in the **Wi-Fi bay** behind the
-  NIC adapters, held by two zip-tie anchors, and plugs into the remaining USB 2 port.
-  Two short RP-SMA extension cables go from the adapter to the lid.
-- A Pi 5 can use the USB adapter instead of the HAT too, if you prefer one parts list.
+- **Pi 5** on the left, its Ethernet/USB end at the front wall (direct cutouts), USB-C and
+  micro HDMI out of the left wall, microSD slot in the rear wall.
+- **On top of the Pi:** the PCIe switch HAT (over the Active Cooler), then the M.2 E-key
+  HAT with the Wi-Fi card on top of that.
+- **Right of the Pi:** the two 2.5 GbE boards (85 × 37.5 mm, the same length as the Pi),
+  stacked on M2.5 × 18 mm standoffs, RJ45 end at the front wall.
+- **Right wall:** 40 mm fan blowing out (`fan40 = false` removes it and narrows the case 11 mm).
+- **Lid:** grilles over both stacks, two RP-SMA antenna holes about 100 mm apart, four M3
+  screws into bosses in the corners.
 
 ## Parts list
 
-Prices and links are examples, December 2026; none are tested in this case yet.
+Prices are rough, December 2026, from the makers' and resellers' listings.
 
-**Same for both boards**
+| Qty | Part | About | Notes |
+|---|---|---|---|
+| 1 | Raspberry Pi 5 + official Active Cooler | | |
+| 1 | 5 V / 5 A USB-C supply (27 W official) | $12 | Everything inside runs from it. |
+| 1 | **Waveshare PCIe TO 4-CH HAT** (ASM1184e PCIe switch), 65 × 56.5 mm | $22 | 1 PCIe in, 4 out, Gen 2 x1 shared. Comes with FFC cables and a switch heatsink. ([CNX write-up](https://www.cnx-software.com/2025/07/09/use-four-pcie-ffc-connectors-on-the-raspberry-pi-5-with-waveshare-pcie-to-4-ch-hat/)) |
+| 2 | **Waveshare PCIe TO 2.5G ETH Board (C)** (RTL8125), 85 × 37.5 mm | $10 each | FFC in, RJ45 out; can take 5 V from a 2-pin header. ([CNX write-up](https://www.cnx-software.com/2025/11/30/9-99-2-5gbe-pcie-adapter-for-raspberry-pi-5-uses-realtek-rtl8125-controller/)) |
+| 1 | **Waveshare PCIe TO M.2 E KEY HAT+** | $10 | 2230 E-key cards. ([wiki](https://www.waveshare.com/wiki/PCIE_TO_M.2_E_KEY_HAT%2B)) |
+| 1 | **AMD RZ616 (MediaTek MT7922)** M.2 2230 A+E key | $15 | The main README's recommended card. Avoid Intel cards (no 5 GHz access point on Linux). |
+| 2 | MHF4 (IPEX4) to RP-SMA bulkhead pigtail, 15–20 cm | | Check the card's antenna connector; most 2230 cards use MHF4. |
+| 2 | Dual-band RP-SMA antennas | | |
+| 3 | 16-pin PCIe FFC cables, 50–100 mm | | One per downstream board; check what comes with the switch HAT. |
+| 4 | M2.5 × 18 mm hex standoffs (female-male) | | Board B on top of board A. |
+| 1 | 40 × 40 × 10 mm 5 V fan (e.g. Noctua NF-A4x10 5V) + 4 × M3 × 14 screws | $15 | |
+| 8 | M2.5 × 6 screws | | Pi and board A into the printed standoffs (self-tap), or `standoff_hole = 3.6` for heat-set inserts. |
+| 4 | M3 × 10 screws | | Lid. |
+| 4 | Stick-on rubber feet, 10 mm, 5 mm or taller | | The floor vents need the gap. |
 
-| Qty | Part | Notes |
-|---|---|---|
-| 2 | USB 3 (USB-A) to 2.5 GbE adapter, Realtek **RTL8156B**, short built-in cable | **Needs a driver the image doesn't have yet** (see below). |
-| 1 | Cat6 keystone coupler (pass-through) + 15 cm slim patch cable | Pi's own Ethernet. |
-| 1 | USB-A keystone coupler + 15 cm USB-A male to male cable | Optional (`ks_count = 1` without it). |
-| 2 | Dual-band 2.4/5 GHz RP-SMA antenna | |
-| 1 | 40 × 40 × 10 mm 5 V fan (e.g. Noctua NF-A4x10 5V) + 4 × M3 × 14 screws | Optional (`fan40 = false` gives a grille). Powered from the Pi's 5 V and GND pins (4 and 6). |
-| 4 | M2.5 × 6 screws | Board into the printed standoffs (self-tap), or `standoff_hole = 3.6` for heat-set inserts. |
-| 3 | M3 × 10 screws | Lid. Self-tap, or `post_hole = 4.0` for heat-set inserts. |
-| 4 | Stick-on rubber feet, 10 mm round, **5 mm or taller** | The floor vents need the gap under the case. |
-| 3–4 | 4–5 mm zip ties | Adapters on their rails. |
+Roughly **$85** on top of the Pi, cooler and supply.
 
-**Pi 5**
+**Software:** the `rpi5` image already switches on the PCIe connector and includes the
+RTL8125 driver (`r8169`) and the MT7922 driver and firmware, so no image change should be
+needed. The switch is Gen 2, so leave the link at Gen 2 (no `pciex1_gen=3`).
 
-| Qty | Part | Notes |
-|---|---|---|
-| 1 | Official Active Cooler | |
-| 1 | [Waveshare PCIe to M.2 E-Key HAT+](https://www.waveshare.com/wiki/PCIE_TO_M.2_E_KEY_HAT%2B) | 2230 E-key cards, sits over the Active Cooler. ([Pi Hut listing](https://thepihut.com/products/pcie-to-m-2-e-key-hat-for-raspberry-pi-5)) |
-| 1 | AMD RZ616 (MediaTek MT7922), M.2 2230 A+E key | The main README's recommended card; the `rpi5` image has `mt7921e` and the MT7922 firmware. Avoid Intel CNVi cards. |
-| 2 | MHF4 (IPEX4) to RP-SMA bulkhead pigtail, 20 cm | Most 2230 cards use MHF4, not U.FL; check yours. |
-| 1 | 5 V / 5 A USB-C supply | |
+**Power:** the switch HAT takes 5 V from the 40-pin header. The two Ethernet boards take
+power over the FFC cable by default; if they brown out, feed them 5 V from their 2-pin
+header instead. Extra load is roughly 6 W (about 1.2 A at 5 V), well within a 5 A supply.
 
-**Pi 4**
+## Risks to check first
 
-| Qty | Part | Notes |
-|---|---|---|
-| 1 | Low heatsink (≤ 10 mm) | |
-| 1 | USB Wi-Fi adapter with RP-SMA antenna sockets, MT7921AU (e.g. Alfa AWUS036AXML) | Body up to about 28 × 80 × 13 mm fits the bay (GUESS on the Alfa's size). |
-| 2 | RP-SMA male to RP-SMA female bulkhead extension, 15 cm | From the adapter to the lid. |
-| 1 | 5 V / 3 A USB-C supply | |
-
-**Driver needed:** the current `build.sh` has no USB 2.5 GbE driver. RTL8156B adapters
-need `kmod-usb-net-rtl8152` (plus `r8152-firmware`) in the image before the two front
-ports work. That is a separate change to the router image.
-
-**USB budget:** the two adapters take both USB 3 ports. That leaves two USB 2 ports: one
-for the front USB keystone and, on a Pi 4, one for the Wi-Fi adapter.
-
-## Cooling
-
-- Air comes in through floor slots under the board and the Wi-Fi bay (hence tall feet)
-  and through side slots near the top of each side wall and the rear wall.
-- Pi 5: the Active Cooler pulls air through the HAT's cut-out and the lid grille above it.
-- The lid fan over the adapters should **blow out** (fan label facing the lid). It pulls
-  air past the NIC adapters (around 1 W each) and the Wi-Fi bay.
-- Print in **PETG or ASA**, not PLA: PLA softens near 55 °C, which the inside can reach.
-
-## Antennas
-
-- Two holes in the lid, front-left and rear-right, about 130 mm apart: more than half a
-  wavelength at 2.4 GHz (62 mm). Vertical antennas on a flat box give the best horizontal coverage.
-- The lid stays tied to the radio by the pigtails or extension cables; lift it and lay it beside the case.
-- Keep those cables away from the USB 3 cables: USB 3 is known to interfere with 2.4 GHz.
+1. **The PCIe switch on a Pi 5.** Some people report that a Pi 5 sees the ASM1184e
+   switch but not the devices behind it ([raspberrypi/linux #6471](https://github.com/raspberrypi/linux/issues/6471),
+   closed with no general fix; other Pi 5 owners have it working). Your README also notes a
+   PCIe HAT that never brought up its link. **Before printing, test the switch HAT with one
+   Ethernet board on the bench.** If it fails, the fallback is the
+   [Radxa Dual 2.5G Router HAT](https://docs.radxa.com/en/accessories/network/dual-2.5-router-hat)
+   (ASM2806 switch, known to work on a Pi 5 per [Jeff Geerling's PCIe database](https://pipci.jeffgeerling.com/hats/radxa-dual-2.5g-router.html)),
+   which puts its ports on the HAT above the Pi instead of beside the USB ports.
+2. **Bandwidth.** Everything shares one Gen 2 lane (about 4 Gb/s usable). Two 2.5 GbE ports
+   and Wi-Fi can't all run flat out at once; routing between two 2.5 GbE ports tops out
+   around 2 Gb/s each way.
+3. **Heat.** Two HATs sit over the Active Cooler. The right-wall fan pulls air in through the
+   floor, left wall and rear vents and across both stacks. Print in PETG or ASA, not PLA.
 
 ## Guesses to check before printing
 
-Everything marked `GUESS` in the `.scad` file. The big ones:
+Everything marked `GUESS` in the `.scad` file:
 
-1. **USB NIC adapter size** (`nic_l`, `nic_w`, `nic_h`, `nic_jack_z`): assumed 62 × 24 × 17 mm
-   with the RJ45 socket centre 8.5 mm up. Measure the adapter you buy; these set the front openings.
-2. **HAT height** (`hat_gap` = 16 mm above the Pi 5 board) and footprint.
-3. **Keystone cutout** (`ks_w`, `ks_h`): sizes vary by brand.
-4. **USB Wi-Fi adapter size** for the Pi 4 bay.
-5. The Pi 5 power button is not reachable with the lid on.
+1. **2.5 GbE board mounting holes and RJ45 position** (`eth_holes`, `eth_jack_off`). I
+   assumed corner holes 3.5 mm in and the jack centred across the board. If the jack sits
+   near one edge, mount the boards with that edge toward the Pi and set `eth_jack_off`, so
+   the jacks sit even closer to the USB ports.
+2. **HAT heights** (`hat1_gap` = 16 mm over the Pi, `hat2_gap` = 12 mm between the HATs).
+3. **Stack spacing for board B** (`eth_stack` = 18 mm).
 
-A cheap first step: print only the front 30 mm of the base (cut it in the slicer) and
-test-fit the keystones and adapters.
-
-## Alternatives considered
-
-- **Board's own jacks through the wall** (like most Pi cases): would need a different
-  base for each board, because the jack order differs. Rejected so one print fits both.
-- **Dual 2.5 GbE PCIe HAT** on a Pi 5: faster wired ports, but the Pi 5 has one PCIe lane
-  (so the Wi-Fi card would have to go), and a Pi 4 can't use it.
+A cheap first step: print only the front 25 mm of the base (cut it in the slicer) and
+test-fit the jacks.

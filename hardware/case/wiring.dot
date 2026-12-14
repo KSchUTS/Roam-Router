@@ -1,0 +1,30 @@
+// Roam Pi 5 case: PCIe and power wiring. Render: dot -Tpng -Gdpi=150 wiring.dot -o img/wiring.png
+digraph roam {
+  rankdir=LR; bgcolor="white"; nodesep=0.35; ranksep=0.6;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#eef3fb", color="#3a5a8c"];
+  edge [fontname="Helvetica", fontsize=9, color="#3a5a8c"];
+
+  psu  [label="5 V / 5 A USB-C supply\n(left wall)", fillcolor="#fff4e0", color="#b07a1e"];
+  pi   [label="Raspberry Pi 5\n+ Active Cooler\n\nfront wall: Ethernet (1 GbE), 2× USB 3, 2× USB 2", fillcolor="#e6f4ea", color="#2f7a43"];
+  sw   [label="PCIe switch HAT\nWaveshare PCIe TO 4-CH HAT\nASM1184e, Gen 2 x1 in → 4× x1 out\n(on top of the Pi)"];
+  ethA [label="2.5 GbE board A\nWaveshare PCIe TO 2.5G ETH Board (C)\nRTL8125 → RJ45 (front, lower)"];
+  ethB [label="2.5 GbE board B\nsame board, stacked above A\nRTL8125 → RJ45 (front, upper)"];
+  ekey [label="M.2 E-key HAT\nWaveshare PCIe TO M.2 E KEY HAT+\n(on top of the switch HAT)"];
+  card [label="Wi-Fi card\nAMD RZ616 / MediaTek MT7922\nM.2 2230, Wi-Fi 6E"];
+  ant  [label="2× RP-SMA antennas\n(lid)", fillcolor="#fff4e0", color="#b07a1e"];
+  spare[label="spare PCIe port", style="rounded,dashed", fillcolor="white"];
+  fan  [label="40 mm 5 V fan\n(right wall, exhaust)", fillcolor="#fff4e0", color="#b07a1e"];
+
+  psu -> pi [label="USB-C 5 V", color="#b07a1e"];
+  pi -> sw  [label="PCIe x1, 16-pin FFC", penwidth=2];
+  sw -> ethA [label="FFC port 1", penwidth=2];
+  sw -> ethB [label="FFC port 2", penwidth=2];
+  sw -> ekey [label="FFC port 3", penwidth=2];
+  sw -> spare [label="port 4", style=dashed];
+  ekey -> card [label="M.2 E-key"];
+  card -> ant [label="2× MHF4 pigtail"];
+  pi -> sw [label="5 V via 40-pin header", color="#b07a1e", style=dashed];
+  pi -> ethA [label="5 V jumper (2-pin header)", color="#b07a1e", style=dashed];
+  pi -> ethB [label="5 V jumper (2-pin header)", color="#b07a1e", style=dashed];
+  pi -> fan  [label="5 V + GND pins", color="#b07a1e", style=dashed];
+}

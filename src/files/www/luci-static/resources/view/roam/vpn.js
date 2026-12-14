@@ -170,7 +170,9 @@ return view.extend({
 		const stamp = String(Date.now());
 		uci.set('network', IFACE, 'roam_stamp', stamp);
 		vs.begin(IFACE);
-		return fs.exec('/usr/libexec/roam/vpn-apply', [ stamp ]).catch(() => null).then(() => rc.apply());
+		return rc.exec('/usr/libexec/roam/vpn-apply', [ stamp ],
+			'The VPN settings are saved, but the tunnel could not be told to restart, so it may keep using the old server. Turn the VPN off and on again')
+			.then(() => rc.apply());
 	},
 
 	/* The current configuration as form values (for "Enter manually" when replacing). */
@@ -351,8 +353,10 @@ return view.extend({
 		const last = !VPNS.some((n) => n != name && uci.get('network', n));
 		vs.begin(null);
 		return ((ks && last) ? this.killswitch(false, true) : Promise.resolve())
-			.then(() => name == TP ? fs.exec('/usr/libexec/roam/teleport', [ 'forget' ]).catch(() => null) : null)
-			.then(() => name == TS ? fs.exec(TSH, [ 'forget' ]).catch(() => null) : null)
+			.then(() => name == TP ? rc.exec('/usr/libexec/roam/teleport', [ 'forget' ],
+				'The saved UniFi Teleport session could not be deleted') : null)
+			.then(() => name == TS ? rc.exec(TSH, [ 'forget' ],
+				'The saved Tailscale sign-in could not be deleted') : null)
 			.then(() => { uci.unload([ 'network', 'firewall', 'roam' ]); return uci.load([ 'network', 'firewall', 'roam' ]); })
 			.then(() => {
 				uci.remove('network', name);
@@ -398,7 +402,8 @@ return view.extend({
 	},
 
 	addTeleport(invite, name) {
-		return fs.exec('/usr/libexec/roam/teleport', [ 'forget' ]).catch(() => null).then(() => {
+		return rc.exec('/usr/libexec/roam/teleport', [ 'forget' ],
+			'The previous UniFi Teleport session could not be deleted, so the old pairing may be used instead of the new invite').then(() => {
 			fresh('network', 'interface', TP);
 			uci.set('network', TP, 'proto', 'teleport');
 			uci.set('network', TP, 'invite', invite);

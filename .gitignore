@@ -10,3 +10,5 @@
 /*.img
 /*.img.gz
 /*.img.xz
+# Front-end check tools (npm --prefix ci ci)
+/ci/node_modules/

@@ -1,0 +1,16 @@
+{
+  "name": "roam-frontend-checks",
+  "private": true,
+  "description": "CI checks for the LuCI front end (run from the repository root: npm --prefix ci ci && npm --prefix ci run check)",
+  "type": "module",
+  "scripts": {
+    "check": "npm run lint && npm run validate",
+    "lint": "cd .. && ci/node_modules/.bin/eslint --config ci/eslint.config.mjs --max-warnings 0 src",
+    "validate": "node check-frontend.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "globals": "17.15.0"
+  }
+}

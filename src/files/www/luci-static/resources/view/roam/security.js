@@ -316,7 +316,7 @@ return view.extend({
 		const input = E('input', { 'type': 'text', 'placeholder': 'example.com', 'autocapitalize': 'off', 'spellcheck': 'false', 'aria-label': 'Website' });
 		const result = E('p', { 'class': 'roam-small roam-result' });
 		const ul = E('ul', { 'class': 'roam-list' });
-		const clean = () => input.value.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[\/:?#].*$/, '');
+		const clean = () => input.value.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/:?#].*$/, '');
 		const draw = () => ul.replaceChildren(...(list.length ? list.map((d) => E('li', {}, [
 			E('span', { 'class': 'grow roam-mono' }, [ d ]),
 			E('button', { 'class': 'btn cbi-button', 'title': 'Block ' + d + ' again', 'click': ui.createHandlerFn(this, () =>

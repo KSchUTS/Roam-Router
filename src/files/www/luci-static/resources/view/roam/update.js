@@ -52,8 +52,13 @@ return view.extend({
 		const checked = i.checked ? new Date(i.checked * 1000).toLocaleString() : 'not yet';
 		const auto = E('input', { 'type': 'checkbox', 'role': 'switch', 'checked': uci.get('roam', 'update', 'auto') != '0' ? '' : null,
 			'change': (ev) => {
-				uci.set('roam', 'update', 'auto', ev.target.checked ? '1' : '0');
-				return uci.save().then(() => callUciCommit('roam')).then(refreshChanges).catch(() => {});
+				const on = ev.target.checked;
+				uci.set('roam', 'update', 'auto', on ? '1' : '0');
+				return uci.save().then(() => callUciCommit('roam')).then(refreshChanges).catch((e) => {
+					ev.target.checked = !on;
+					uci.set('roam', 'update', 'auto', on ? '0' : '1');
+					rc.note('Automatic updates could not be turned ' + (on ? 'on' : 'off') + ': ' + rc.errText(e), 'danger');
+				});
 			} });
 
 		const pill = running ? [ 'Updating', 'warn' ] : i.error ? [ 'Check failed', 'bad' ] : newer ? [ 'Update available', 'warn' ]

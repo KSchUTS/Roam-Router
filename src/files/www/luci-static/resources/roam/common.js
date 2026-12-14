@@ -158,7 +158,9 @@ return baseclass.extend({
 	/* Apply a MAC change: schedule a restart of the radio once the new value is
 	   committed (hostapd's in-place reload keeps the old address), then apply. */
 	applyMac(sid, value) {
-		return fs.exec('/usr/libexec/roam/mac-apply', [ sid, value || '' ]).catch(() => null).then(() => this.apply());
+		return this.exec('/usr/libexec/roam/mac-apply', [ sid, value || '' ],
+			'The new MAC address is saved, but the radio could not be restarted to use it. Restart Wi-Fi or reboot the router')
+			.then(() => this.apply());
 	},
 
 	/* The Pi's built-in Wi-Fi does one job only (/usr/libexec/roam/radios builtin_role):
@@ -183,5 +185,25 @@ return baseclass.extend({
 
 	note(msg, type) {
 		return ui.addNotification(null, E('p', {}, [ msg ]), type || 'info');
+	},
+
+	/* The text of an error (Error, RPC failure or string). */
+	errText(e) {
+		return String((e && e.message) || e || 'unknown error');
+	},
+
+	/* Run a helper in /usr/libexec/roam. fs.exec resolves for a non-zero exit too, so that
+	   counts as a failure here as well. A failure is shown as a warning: what did not
+	   happen, then the helper's own message. Resolves to the result, or null after a
+	   failure, so the caller carries on (the settings themselves are still saved). */
+	exec(cmd, args, what) {
+		return fs.exec(cmd, args).then((r) => {
+			if (r && r.code === 0) return r;
+			const out = String((r && (r.stderr || r.stdout)) || '').trim();
+			throw new Error(out || (cmd.replace(/.*\//, '') + ' ended with code ' + (r ? r.code : '?')));
+		}).catch((e) => {
+			this.note(what + ' (' + this.errText(e) + ').', 'warning');
+			return null;
+		});
 	}
 });

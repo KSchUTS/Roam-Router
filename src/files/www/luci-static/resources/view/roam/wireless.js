@@ -164,7 +164,8 @@ return view.extend({
 				if (!uci.get('roam', 'iot')) uci.add('roam', 'iot', 'iot');
 				uci.set('roam', 'iot', 'internet', i);
 				uci.set('roam', 'iot', 'discover', d);
-				return fs.exec('/usr/libexec/roam/iot', [ 'schedule', i, d, on ? '0' : '1' ]).catch(() => null);
+				return rc.exec('/usr/libexec/roam/iot', [ 'schedule', i, d, on ? '0' : '1' ],
+					'The smart-device settings are saved, but the firewall and discovery rules could not be updated. Reboot the router to apply them');
 			}
 		});
 	},
@@ -259,7 +260,8 @@ return view.extend({
 			if (ap == sta && apOpts.length > 1) uci.set('roam', 'main', 'share_radio', '1');
 			else uci.unset('roam', 'main', 'share_radio');
 			uci.set('roam', 'main', 'autochannel', auto.checked ? '1' : '0');
-			return (auto.checked ? fs.exec('/usr/libexec/roam/autochannel', [ 'schedule' ]).catch(() => null) : Promise.resolve())
+			return (auto.checked ? rc.exec('/usr/libexec/roam/autochannel', [ 'schedule' ],
+				'Automatic channel is on, but the first channel check could not be started. It runs again within 5 minutes') : Promise.resolve())
 				.then(() => rc.apply());
 		};
 

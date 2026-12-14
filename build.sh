@@ -264,6 +264,12 @@ if [[ $MODE == rpi5 ]]; then
          -e '/^\[pi5\]$/{N;N;N;/# Roam: PCIe HAT (Ethernet \/ Wi-Fi card)\ndtparam=pciex1\n\[all\]$/d}' "$CFG"
   printf '# Roam begin\n[pi5]\n# PCIe connector: Ethernet / Wi-Fi card (HAT or Roam I/O board)\ndtparam=pciex1\ndtoverlay=pcie-32bit-dma-pi5\n[all]\n# Roam end\n' >> "$CFG"
 fi
+# Package indexes rebuilt since mid-December 2026 carry more tags (openwrt:section=...),
+# which apk query prints on one line. The Image Builder's GetABISuffix then takes
+# "<abi> openwrt:section" as the ABI suffix and asks for a package "openwrt:section".
+# Take only the value of the openwrt:abiversion tag.
+sed -i 's/| grep openwrt:abiversion | awk -F= .{print \$\$2; exit}.)/| grep -o "openwrt:abiversion=[^ ,]*" | head -n1 | cut -d= -f2)/' "$IB/Makefile"
+grep -q 'grep -o "openwrt:abiversion=' "$IB/Makefile" || { echo "Image Builder: GetABISuffix not patched" >&2; exit 1; }
 make -C "$IB" image PROFILE="$PROFILE" PACKAGES="${PKGS[*]}" FILES="$STAGE" \
      EXTRA_IMAGE_NAME="roam" ROOTFS_PARTSIZE=512
 

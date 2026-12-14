@@ -1,4 +1,5 @@
 # Builds every Roam image. Pull requests and main: build only (catches breakage).
+# The build starts only after the front end checks (job "frontend") pass.
 # Tags vX.Y.Z: build, sign, and create a DRAFT release. Routers only see a release after
 # you have tested the draft and pressed "Publish" (see RELEASING.md).
 name: Build
@@ -18,7 +19,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Fast checks of the web pages before the long image build: JavaScript syntax and
+  # lint (ESLint), and that the rpcd ACL, menus and pages fit together (ci/check-frontend.mjs).
+  # Same on your computer: npm --prefix ci ci && npm --prefix ci run check
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ci/package-lock.json
+
+      - name: Install check tools
+        run: npm --prefix ci ci
+
+      - name: Lint the LuCI JavaScript
+        run: npm --prefix ci run lint
+
+      - name: Check ACL, menus and pages fit together
+        run: npm --prefix ci run validate
+
   build:
+    needs: frontend
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:

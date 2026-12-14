@@ -54,7 +54,7 @@ return view.extend({
 		const save = () => {
 			const args = [ sel.value ];
 			if (sel.value == 'custom') {
-				if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._~\/%-]*)?$/.test(url.value.trim()))
+				if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?(\/[A-Za-z0-9._~/%-]*)?$/.test(url.value.trim()))
 					return rc.note('Enter the server address as https://host/path', 'warning');
 				if (!/^[0-9A-Fa-f:.]+(,[0-9A-Fa-f:.]+)*$/.test(bs.value.replace(/\s+/g, '')))
 					return rc.note('Bootstrap DNS must be IP addresses separated by commas.', 'warning');

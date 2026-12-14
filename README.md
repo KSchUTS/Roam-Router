@@ -501,6 +501,12 @@ The OpenWrt Image Builder is downloaded to `~/openwrt-ib/` and checked against O
 - Test-only files: `src/test-files/`
 - Package list: the top of `build.sh`
 
+**Checking the pages before a build:** every pull request first runs ESLint on the page JavaScript and checks that the rpcd ACL (`usr/share/rpcd/acl.d/luci-app-roam.json`), the menus and the pages fit together (each helper a page runs is granted, each menu entry has its page, and so on). The image build starts only when that passes. To run the same on your computer (Node.js 22):
+
+```
+npm --prefix ci ci && npm --prefix ci run check
+```
+
 ---
 
 # Roam host: router + games + Plex on Raspberry Pi OS

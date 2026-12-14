@@ -175,7 +175,7 @@ return view.extend({
 	},
 
 	render(data) {
-		const self = this, f = this.f = {};
+		const f = this.f = {};
 		const qr = (data[2] && data[2].code == 0 && /^<\?xml|<svg/.test(data[2].stdout || '')) ? data[2].stdout : '';
 
 		/* ---- main switch ---- */

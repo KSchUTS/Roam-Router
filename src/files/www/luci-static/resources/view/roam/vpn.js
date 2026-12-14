@@ -259,7 +259,7 @@ return view.extend({
 			if (x.port && !/^\d{1,5}$/.test(x.port)) return { err: 'The port must be a number (usually 51820).' };
 			if (x.mtu && !/^\d{3,4}$/.test(x.mtu)) return { err: 'The MTU must be a number such as 1420, or left empty.' };
 			if (x.keepalive && !/^\d{1,4}$/.test(x.keepalive)) return { err: 'Keepalive must be a number of seconds, or left empty.' };
-			if (/[\s\[\]]/.test(x.host.replace(/^\[|\]$/g, '')) ) return { err: 'The server address must not contain spaces.' };
+			if (/[\s[\]]/.test(x.host.replace(/^\[|\]$/g, '')) ) return { err: 'The server address must not contain spaces.' };
 			const host = x.host.replace(/^\[|\]$/g, ''), ep = host ? (host.indexOf(':') >= 0 ? '[' + host + ']' : host) + ':' + (x.port || '51820') : '';
 			const line = (k, val) => val ? k + ' = ' + val + '\n' : '';
 			return { text: '[Interface]\n' + line('PrivateKey', x.privatekey) + line('Address', x.address) + line('DNS', x.dns) + line('MTU', x.mtu) +
@@ -378,6 +378,7 @@ return view.extend({
 				E('button', { 'class': 'btn cbi-button-action', 'click': () => {
 					const m = link.value.trim().match(INVITE);
 					if (!m) return showErr('That is not a Teleport invite link. It looks like https://teleport.ui.link/ followed by a long code.');
+					// eslint-disable-next-line no-control-regex -- strips control characters on purpose
 					const n = name.value.trim().replace(/[\x00-\x1f\x7f]/g, '');
 					if (!n) return showErr('Enter a name.');
 					ui.hideModal();

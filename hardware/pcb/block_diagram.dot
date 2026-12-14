@@ -1,0 +1,30 @@
+// Roam PCIe I/O board: block diagram. Render: dot -Tpng -Gdpi=130 block_diagram.dot -o block_diagram.png
+digraph roam {
+  rankdir=LR; bgcolor="white"; nodesep=0.35; ranksep=0.55;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#eef3fb", color="#3a5a8c"];
+  edge [fontname="Helvetica", fontsize=9, color="#3a5a8c"];
+  pi   [label="Raspberry Pi 5\n+ Active Cooler", fillcolor="#e6f4ea", color="#2f7a43"];
+  subgraph cluster_board {
+    label="Roam PCIe I/O board (85 x 40 mm, 4 layers)"; fontname="Helvetica"; fontsize=11; color="#888888"; style="rounded,dashed";
+    j1   [label="J1 PCIe FFC\n16-pin 0.5 mm"];
+    j2   [label="J2 5 V in\nJST-PH 4-pin"];
+    pwr  [label="U1 TPS62133  5 V -> 3.3 V 3 A\nU2 TLV62569  5 V -> 1.0 V 2 A\n(enabled by PCIE_PWR_EN)", fillcolor="#fff4e0", color="#b07a1e"];
+    sw   [label="U3 PI7C9X2G404SL\nPCIe Gen 2 switch\n1 up, 3 down (x1)\n+ refclk buffer"];
+    nic1 [label="U4 RTL8125BG\n2.5 GbE"];
+    nic2 [label="U5 RTL8125BG\n2.5 GbE"];
+    rj   [label="J3 stacked 2x1 RJ45\n2.5G magnetics + LEDs\n(front, beside the Pi's USB)"];
+    m2   [label="J4 M.2 E-key 2230\nMT7922 Wi-Fi card"];
+  }
+  ant  [label="2x RP-SMA antennas\n(case lid)", fillcolor="#fff4e0", color="#b07a1e"];
+  pi -> j1 [label="PCIe Gen 2 x1, refclk, PERST#,\nPWR_EN, DET_WAKE (FFC <= 50 mm)", penwidth=2];
+  pi -> j2 [label="GPIO pins 2/4 (5 V), 6/14 (GND)", color="#b07a1e"];
+  j1 -> sw [label="lane + refclk + reset", penwidth=2];
+  j1 -> pwr [label="PCIE_PWR_EN", style=dashed];
+  j2 -> pwr [color="#b07a1e"];
+  sw -> nic1 [label="port 1 + refclk 1", penwidth=2];
+  sw -> nic2 [label="port 2 + refclk 2", penwidth=2];
+  sw -> m2 [label="port 3 + refclk 3", penwidth=2];
+  nic1 -> rj [label="MDI x4 (lower)"];
+  nic2 -> rj [label="MDI x4 (upper)"];
+  m2 -> ant [label="2x MHF4 pigtail"];
+}

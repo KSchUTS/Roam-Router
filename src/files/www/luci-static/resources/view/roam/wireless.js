@@ -199,9 +199,9 @@ return view.extend({
 			const n = r.getName();
 			const band = uci.get('wireless', n, 'band') || '2g';
 			const ch = sel((CHANNELS[band] || [ 'auto' ]).map((c) => [ c, c == 'auto' ? 'Automatic' : 'Channel ' + c ]), uci.get('wireless', n, 'channel') || 'auto');
-			const cc = E('input', { 'type': 'text', 'maxlength': 2, 'style': 'width:4em;text-transform:uppercase', 'value': uci.get('wireless', n, 'country') || '' });
+			const cc = E('input', { 'type': 'text', 'maxlength': 2, 'class': 'roam-cc', 'value': uci.get('wireless', n, 'country') || '' });
 			ch.setAttribute('data-radio', n); cc.setAttribute('data-radio', n);
-			ch.classList.add('roam-ch'); cc.classList.add('roam-cc');
+			ch.classList.add('roam-ch');
 			return E('tr', {}, [
 				E('td', { 'data-title': 'Radio' }, [ E('strong', {}, [ n ]), E('div', { 'class': 'roam-small roam-muted' }, [ r.getI18n() ]) ]),
 				E('td', { 'data-title': 'Band' }, [ band.toUpperCase().replace('G', ' GHz') ]),

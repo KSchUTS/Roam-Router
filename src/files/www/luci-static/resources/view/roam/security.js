@@ -19,12 +19,7 @@ const TRIP = '/usr/libexec/roam/tripwire';
 const H = (n) => 'wildcard/' + n + '-onlydomains.txt';
 const ADB_STANDARD = [ H('pro') ];
 const ADB_STRICT = [ H('pro.plus'), H('tif.medium'), H('popupads'), H('native.amazon'), H('native.samsung'), H('native.roku'), H('native.lgwebos') ];
-const callUciCommit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ] });
 
-/* uci.save() reloads the config, and LuCI then counts the staged changes for its
-   "Unsaved Changes" bar. They are committed straight after, so count again (else the
-   bar stays, and opening it says there is nothing to apply). */
-function refreshChanges() { return L.resolveDefault(ui.changes.init(), null); }
 const callHostHints = rpc.declare({ object: 'luci-rpc', method: 'getHostHints', expect: { '': {} } });
 
 const STANDARD = [ 'spamhaus', 'feodo', 'hagezi', 'threatview' ];
@@ -97,7 +92,7 @@ return view.extend({
 		else uci.unset('banip', 'global', 'ban_country');
 		const inout = L.toArray(uci.get('banip', 'global', 'ban_feedinout'));
 		if (inout.indexOf('country') < 0) uci.set('banip', 'global', 'ban_feedinout', inout.concat([ 'country' ]));
-		return uci.save().then(() => callUciCommit('banip')).then(refreshChanges).then(() => fs.exec(HELPER, [ 'apply' ])).then((r) => {
+		return rc.saveCommit('banip').then(() => fs.exec(HELPER, [ 'apply' ])).then((r) => {
 			if (r.code != 0) throw new Error(r.stderr || 'banIP could not be started');
 			rc.note(on ? 'Saved. The block lists are being downloaded; this takes a few seconds.' : 'Threat blocking is off.', 'info');
 			return this.poll(on ? 12 : 1);
@@ -153,9 +148,9 @@ return view.extend({
 		refresh();
 		this.statusBox = E('div', {}, [ this.statusBody(st) ]);
 		const card = rc.card({ icon: 'shield', title: 'Threat blocking', pill: '…', body: [
-			E('p', { 'class': 'roam-muted', 'style': 'margin-top:0' }, [ 'Stops every device on your Wi-Fi from connecting to known botnet, malware and attacker addresses, even when the VPN is on. The lists update daily.' ]),
+			E('p', { 'class': 'roam-muted roam-mt-0' }, [ 'Stops every device on your Wi-Fi from connecting to known botnet, malware and attacker addresses, even when the VPN is on. The lists update daily.' ]),
 			E('label', { 'class': 'roam-switch' }, [ this.sw, E('span', { 'class': 'roam-switch-track', 'aria-hidden': 'true' }), E('span', {}, [ 'Block known threats' ]) ]),
-			E('div', { 'class': 'roam-field-label', 'style': 'margin-top:12px' }, [ 'Protection level' ]), seg, desc,
+			E('div', { 'class': 'roam-field-label roam-mt-12' }, [ 'Protection level' ]), seg, desc,
 			this.statusBox
 		], actions: [
 			E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, 'save') }, [ 'Save' ]),
@@ -172,11 +167,11 @@ return view.extend({
 			.map((c) => ({ code: c[0], name: c[2] })).sort((a, b) => a.name.localeCompare(b.name));
 		const nameOf = (code) => (all.filter((c) => c.code == code)[0] || { name: code.toUpperCase() }).name;
 		this.countries = L.toArray(uci.get('banip', 'global', 'ban_country'));
-		const chips = E('div', { 'style': 'display:flex;flex-wrap:wrap;gap:6px;margin:10px 0' });
+		const chips = E('div', { 'class': 'roam-chips' });
 		const sel = E('select', { 'aria-label': 'Add a country' });
 		const draw = () => {
-			chips.replaceChildren(...(this.countries.length ? this.countries.map((c) => E('span', { 'class': 'roam-pill', 'style': 'display:inline-flex;align-items:center;gap:6px' }, [
-				nameOf(c), E('button', { 'type': 'button', 'title': 'Remove', 'aria-label': 'Remove ' + nameOf(c), 'style': 'border:0;background:none;cursor:pointer;padding:0;font-size:15px;line-height:1;color:inherit',
+			chips.replaceChildren(...(this.countries.length ? this.countries.map((c) => E('span', { 'class': 'roam-pill roam-chip' }, [
+				nameOf(c), E('button', { 'type': 'button', 'title': 'Remove', 'aria-label': 'Remove ' + nameOf(c), 'class': 'roam-chip-x',
 					'click': () => { this.countries = this.countries.filter((x) => x != c); draw(); } }, [ '×' ]) ]))
 				: [ E('span', { 'class': 'roam-muted roam-small' }, [ 'No countries blocked.' ]) ]));
 			sel.replaceChildren(E('option', { 'value': '' }, [ 'Add a country…' ]),
@@ -185,9 +180,9 @@ return view.extend({
 		sel.addEventListener('change', () => { if (sel.value) { this.countries.push(sel.value); draw(); } });
 		draw();
 		return rc.card({ icon: 'globe', title: 'Country blocking', pill: this.countries.length ? this.countries.length + ' blocked' : 'None', pillClass: this.countries.length ? 'ok' : '', body: [
-			E('p', { 'class': 'roam-muted', 'style': 'margin-top:0' }, [ 'Blocks all connections to and from the chosen countries. Uses the threat-blocking switch above.' ]),
+			E('p', { 'class': 'roam-muted roam-mt-0' }, [ 'Blocks all connections to and from the chosen countries. Uses the threat-blocking switch above.' ]),
 			chips, sel,
-			E('p', { 'class': 'roam-muted roam-small', 'style': 'margin-top:10px' }, [ 'Don\'t block the country you are in, your home network\'s country or your VPN server\'s. Large websites use servers in many countries, so some may stop working.' ])
+			E('p', { 'class': 'roam-muted roam-small roam-mt-10' }, [ 'Don\'t block the country you are in, your home network\'s country or your VPN server\'s. Large websites use servers in many countries, so some may stop working.' ])
 		], actions: [ E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, 'save') }, [ 'Save' ]) ] });
 	},
 
@@ -207,7 +202,7 @@ return view.extend({
 			}) }, [ 'Allow' ])
 		])) : [ E('li', { 'class': 'roam-muted' }, [ 'Nothing blocked yet.' ]) ]);
 		return rc.card({ icon: 'clock', title: 'Recently blocked', body: [
-			E('p', { 'class': 'roam-muted roam-small', 'style': 'margin-top:0' }, [ 'Connections from your devices that were stopped. Turn on "Blocked threats" under Notifications to hear about them on your phone.' ]),
+			E('p', { 'class': 'roam-muted roam-small roam-mt-0' }, [ 'Connections from your devices that were stopped. Turn on "Blocked threats" under Notifications to hear about them on your phone.' ]),
 			list
 		], actions: [ E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/roam/notify') }, [ 'Notifications' ]) ] });
 	},
@@ -272,7 +267,7 @@ return view.extend({
 			uci.set('adblock', 'global', 'adb_feed', [ 'hagezi' ]);
 			uci.set('adblock', 'global', 'adb_hag_feed', (this.adbLevel == 'strict' ? ADB_STRICT : ADB_STANDARD).slice());
 		}
-		return uci.save().then(() => callUciCommit('adblock')).then(refreshChanges).then(() => fs.exec(ADB, [ 'apply' ])).then((r) => {
+		return rc.saveCommit('adblock').then(() => fs.exec(ADB, [ 'apply' ])).then((r) => {
 			if (r.code != 0) throw new Error(r.stderr || 'Ad blocking could not be started');
 			rc.note(on ? 'Saved. The block lists are being downloaded; this can take a minute.' : 'Ad blocking is off.', 'info');
 			return this.adbPoll(on ? 30 : 1);
@@ -302,9 +297,9 @@ return view.extend({
 			});
 		}) }, [ st.state == 'paused' ? 'Resume now' : 'Pause 15 minutes' ]);
 		const card = rc.card({ icon: 'block', title: 'Ad and tracker blocking', pill: '…', body: [
-			E('p', { 'class': 'roam-muted', 'style': 'margin-top:0' }, [ 'Blocks ads, trackers and dangerous websites for every device on your Wi-Fi, including TVs and phone apps you cannot install a blocker on. Works with the VPN and encrypted DNS. Hotel sign-in pages are never blocked.' ]),
+			E('p', { 'class': 'roam-muted roam-mt-0' }, [ 'Blocks ads, trackers and dangerous websites for every device on your Wi-Fi, including TVs and phone apps you cannot install a blocker on. Works with the VPN and encrypted DNS. Hotel sign-in pages are never blocked.' ]),
 			this.adbSw.node,
-			E('div', { 'class': 'roam-field-label', 'style': 'margin-top:12px' }, [ 'Blocking level' ]), levels, desc,
+			E('div', { 'class': 'roam-field-label roam-mt-12' }, [ 'Blocking level' ]), levels, desc,
 			this.adbBox
 		], actions: [
 			E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, 'adbSave') }, [ 'Save' ]),
@@ -319,7 +314,7 @@ return view.extend({
 	/* Allowed websites: check whether a domain is blocked, and allow it. */
 	allowCard(list) {
 		const input = E('input', { 'type': 'text', 'placeholder': 'example.com', 'autocapitalize': 'off', 'spellcheck': 'false', 'aria-label': 'Website' });
-		const result = E('p', { 'class': 'roam-small', 'style': 'min-height:1.4em' });
+		const result = E('p', { 'class': 'roam-small roam-result' });
 		const ul = E('ul', { 'class': 'roam-list' });
 		const clean = () => input.value.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[\/:?#].*$/, '');
 		const draw = () => ul.replaceChildren(...(list.length ? list.map((d) => E('li', {}, [
@@ -349,8 +344,8 @@ return view.extend({
 		};
 		input.addEventListener('keydown', (ev) => { if (ev.key == 'Enter') check(); });
 		return rc.card({ icon: 'check', title: 'Allowed websites', body: [
-			E('p', { 'class': 'roam-muted roam-small', 'style': 'margin-top:0' }, [ 'If a website or app stops working with ad blocking on, enter its address to check it and allow it. Allowing a domain also allows everything under it.' ]),
-			E('div', { 'style': 'display:flex;gap:8px;flex-wrap:wrap' }, [ E('div', { 'style': 'flex:1;min-width:12em' }, [ input ]),
+			E('p', { 'class': 'roam-muted roam-small roam-mt-0' }, [ 'If a website or app stops working with ad blocking on, enter its address to check it and allow it. Allowing a domain also allows everything under it.' ]),
+			E('div', { 'class': 'roam-input-row' }, [ E('div', { 'class': 'roam-input-grow' }, [ input ]),
 				E('button', { 'class': 'btn cbi-button', 'click': ui.createHandlerFn(this, check) }, [ 'Check' ]),
 				E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, allow) }, [ 'Allow' ]) ]),
 			result, ul
@@ -369,14 +364,14 @@ return view.extend({
 		])) : [ E('li', { 'class': 'roam-muted' }, [ 'Nothing has touched the tripwire.' ]) ]);
 		const save = () => {
 			uci.set('roam', 'tripwire', 'enabled', s.input.checked ? '1' : '0');
-			return uci.save().then(() => callUciCommit('roam')).then(refreshChanges).then(() => fs.exec(TRIP, [ 'apply' ])).then((r) => {
+			return rc.saveCommit('roam').then(() => fs.exec(TRIP, [ 'apply' ])).then((r) => {
 				if (r.code != 0) throw new Error(r.stderr || 'failed');
 				rc.note(s.input.checked ? 'The tripwire is on.' : 'The tripwire is off.', 'info');
 			}).catch((e) => rc.note('Saving failed: ' + ((e && e.message) || e), 'danger'));
 		};
 		if (!uci.get('roam', 'tripwire')) uci.add('roam', 'tripwire', 'tripwire');
 		return rc.card({ icon: 'eye', title: 'Tripwire', pill: st.active ? 'Watching' : 'Off', pillClass: st.active ? 'ok' : '', body: [
-			E('p', { 'class': 'roam-muted', 'style': 'margin-top:0' }, [ 'Sets traps that no normal device ever touches: a decoy address on each of your networks' + (decoy ? ' (such as ' + decoy + ')' : '') + ' and the ports worms and attackers try first. If something on your network touches one, it is probably infected or scanning for targets, and you get an alert. Nothing is opened: the traps cannot be attacked.' ]),
+			E('p', { 'class': 'roam-muted roam-mt-0' }, [ 'Sets traps that no normal device ever touches: a decoy address on each of your networks' + (decoy ? ' (such as ' + decoy + ')' : '') + ' and the ports worms and attackers try first. If something on your network touches one, it is probably infected or scanning for targets, and you get an alert. Nothing is opened: the traps cannot be attacked.' ]),
 			s.node,
 			E('div', { 'class': 'roam-section-title' }, [ 'Recent alerts' ]),
 			list,

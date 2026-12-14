@@ -372,3 +372,36 @@ body.roam-blank { background: radial-gradient(1200px 600px at 20% -10%, #134e4a 
 .roam-ico.roam-badge, .roam-ico.roam-badge.off { background: hsl(var(--roam-hue), 45%, 36%); color: #fff; font-size: 19px; font-weight: 700; line-height: 1; }
 .roam-ico.roam-badge.roam-logo, .roam-ico.roam-badge.roam-logo.off { background: #fff; border: 1px solid var(--roam-line); }
 .roam-badge img { display: block; max-width: 28px; max-height: 28px; object-fit: contain; }
+
+/* ---------- Page details (formerly inline styles in the views) ---------- */
+/* Kept last so they win over the component rules above, as the inline styles did. */
+.roam-steps { margin: 0 0 12px 18px; padding: 0; list-style: decimal; }
+.roam-bullets { margin: 0 0 0 18px; padding: 0; list-style: disc; line-height: 1.6; }
+.roam-card-alert { margin: 12px 0 0; }
+.roam-app-note { margin: 10px 0 0; }
+.roam-switch-note { margin: 4px 0 0; }
+.roam-pane-intro { margin: 0 0 10px; }
+.roam-switch-sub { display: block; font-weight: 400; }
+.roam-qr-row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.roam-qr-fields { flex: 1; min-width: 240px; }
+.roam-qr { width: 132px; height: 132px; background: #fff; padding: 6px; border-radius: 8px; flex: none; }
+.roam-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.roam-chip { display: inline-flex; align-items: center; gap: 6px; }
+.roam-chip-x { border: 0; background: none; cursor: pointer; padding: 0; font-size: 15px; line-height: 1; color: inherit; }
+.roam-input-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.roam-input-grow { flex: 1; min-width: 12em; }
+.roam-result { min-height: 1.4em; }
+.roam-full { width: 100%; box-sizing: border-box; }
+.roam-cc { width: 4em; text-transform: uppercase; }
+
+/* Spacing helpers */
+.roam-mt-0 { margin-top: 0; }
+.roam-mt-6 { margin-top: 6px; }
+.roam-mt-8 { margin-top: 8px; }
+.roam-mt-10 { margin-top: 10px; }
+.roam-mt-12 { margin-top: 12px; }
+.roam-mt-14 { margin-top: 14px; }
+.roam-mt-18 { margin-top: 18px; }
+.roam-mb-10 { margin-bottom: 10px; }
+.roam-mb-14 { margin-bottom: 14px; }
+.roam-ml-6 { margin-left: 6px; }

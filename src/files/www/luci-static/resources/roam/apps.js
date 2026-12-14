@@ -109,18 +109,18 @@ return baseclass.extend({
 			pillClass: !st ? '' : (n == used.length ? 'ok' : 'warn'),
 			body: [
 				this.list(st),
-				st && st.setup ? E('p', { 'class': 'roam-muted roam-small', 'style': 'margin:10px 0 0' }, [ 'First start: ' + st.setup ]) : '',
-				st && (st.plex_off || (st.plex && st.plex_claimed === false)) ? E('p', { 'class': 'roam-small', 'style': 'margin:10px 0 0' }, [
+				st && st.setup ? E('p', { 'class': 'roam-muted roam-small roam-app-note' }, [ 'First start: ' + st.setup ]) : '',
+				st && (st.plex_off || (st.plex && st.plex_claimed === false)) ? E('p', { 'class': 'roam-small roam-app-note' }, [
 					'Plex is off until you link it to your Plex account. ', E('a', { 'href': L.url('admin/roam/apps') }, [ 'Link it on the Apps page' ]), '.' ]) : '',
-				st && this.isOff(st, 'games') ? E('p', { 'class': 'roam-small', 'style': 'margin:10px 0 0' }, [
+				st && this.isOff(st, 'games') ? E('p', { 'class': 'roam-small roam-app-note' }, [
 					'Games is off (it is off whenever the router starts). ', E('a', { 'href': L.url('admin/roam/apps') }, [ 'Turn it on on the Apps page' ]), ' to play.' ]) : '',
-				st && this.isOff(st, 'jellyfin') ? E('p', { 'class': 'roam-small', 'style': 'margin:10px 0 0' }, [
+				st && this.isOff(st, 'jellyfin') ? E('p', { 'class': 'roam-small roam-app-note' }, [
 					'Jellyfin is off. ', E('a', { 'href': L.url('admin/roam/apps') }, [ 'Turn it on on the Apps page' ]), ' if you want it.' ]) : '',
-				st && this.isOff(st, 'photos') ? E('p', { 'class': 'roam-small', 'style': 'margin:10px 0 0' }, [
+				st && this.isOff(st, 'photos') ? E('p', { 'class': 'roam-small roam-app-note' }, [
 					'Roam-Photos (your own photo backup) is off. ', E('a', { 'href': L.url('admin/roam/apps') }, [ 'Turn it on on the Apps page' ]), ' if you want it.' ]) : '',
-				st && ph(st).state == 'missing' ? E('p', { 'class': 'roam-small roam-drop-err', 'style': 'margin:10px 0 0' }, [
+				st && ph(st).state == 'missing' ? E('p', { 'class': 'roam-small roam-drop-err roam-app-note' }, [
 					'Roam-Photos is waiting for its USB drive. Plug it in, then restart the Pi or turn Roam-Photos off and on.' ]) : '',
-				E('p', { 'class': 'roam-muted roam-small', 'style': 'margin:10px 0 0' }, [ 'Open these from any device on this router\'s Wi-Fi or Ethernet.' ])
+				E('p', { 'class': 'roam-muted roam-small roam-app-note' }, [ 'Open these from any device on this router\'s Wi-Fi or Ethernet.' ])
 			],
 			/* Open buttons only for apps that are running. */
 			actions: APPS.filter((a) => st && st[a.id]).map((a, i) =>

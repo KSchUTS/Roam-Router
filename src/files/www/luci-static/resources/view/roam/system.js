@@ -12,12 +12,6 @@
 const callTimezones = rpc.declare({ object: 'luci', method: 'getTimezones', expect: { '': {} } });
 const callSetPassword = rpc.declare({ object: 'luci', method: 'setPassword', params: [ 'username', 'password' ], expect: { result: false } });
 const callReboot = rpc.declare({ object: 'system', method: 'reboot', expect: { result: 0 } });
-const callUciCommit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ] });
-
-/* uci.save() reloads the config, and LuCI then counts the staged changes for its
-   "Unsaved Changes" bar. They are committed straight after, so count again (else the
-   bar stays, and opening it says there is nothing to apply). */
-function refreshChanges() { return L.resolveDefault(ui.changes.init(), null); }
 
 /* Shared password rules (also used by the first-run page): plain script, not a LuCI module. */
 function loadRules() {
@@ -71,7 +65,7 @@ return view.extend({
 				p1.value = p2.value = ''; sugg.hidden = true; update();
 				rc.note('Admin password changed. It is also the password for SSH (user "root").', 'info');
 				uci.set('roam', 'main', 'strong_password', strict.checked ? '1' : '0');
-				return uci.save().then(() => L.resolveDefault(callUciCommit('roam'))).then(refreshChanges);
+				return rc.saveCommit('roam', true);
 			});
 		};
 		update();
@@ -115,7 +109,7 @@ return view.extend({
 			E('p', { 'class': 'roam-muted roam-small' }, [
 				'Routers that identify devices (by the way they ask for an address) see a Windows computer instead of an OpenWrt router. Minimal sends the least information, but its pattern is still recognizable.' ]),
 			E('label', {}, [ box, ' Also tell them this router\'s hostname' ]),
-			E('p', { 'class': 'roam-muted roam-small', 'style': 'margin-top:10px' }, [
+			E('p', { 'class': 'roam-muted roam-small roam-mt-10' }, [
 				'Either way, no persistent ID is sent and time servers are generic. Also set the MAC address to Random or Custom under Internet \u203a Repeater.' ])
 		], actions: [ E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, save) }, [ 'Save' ]) ] });
 	},

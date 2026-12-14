@@ -7,20 +7,12 @@
 'require roam.common as rc';
 'require roam.vpnstate as vs';
 'require roam.company as company';
-'require rpc';
 
 /* WireGuard client: import a provider's .conf file, switch it on/off, show status.
    UniFi Teleport (experimental): connect to a home UniFi gateway with an invite link
    (/lib/netifd/proto/teleport.sh). Tailscale: join the owner's tailnet, optionally through
    an exit node (/lib/netifd/proto/tailscale.sh). One VPN is in use at a time; the kill
    switch covers all three. Everything else (OpenVPN, WireGuard server, policy routing) is under Advanced. */
-
-const callUciCommit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ] });
-
-/* uci.save() reloads the config, and LuCI then counts the staged changes for its
-   "Unsaved Changes" bar. They are committed straight after, so count again (else the
-   bar stays, and opening it says there is nothing to apply). */
-function refreshChanges() { return L.resolveDefault(ui.changes.init(), null); }
 
 const IFACE = 'wgclient', PEER = 'wgclient_peer', TP = 'teleport', TS = 'tailscale';
 const VPNS = [ IFACE, TP, TS ];
@@ -198,7 +190,7 @@ return view.extend({
 		showErr(null);
 
 		/* --- From a file: drop zone, file chooser, paste --- */
-		const ta = E('textarea', { 'rows': 9, 'spellcheck': 'false', 'class': 'roam-mono', 'style': 'width:100%;box-sizing:border-box',
+		const ta = E('textarea', { 'rows': 9, 'spellcheck': 'false', 'class': 'roam-mono roam-full',
 			'placeholder': '[Interface]\nPrivateKey = …\nAddress = 10.0.0.2/32\nDNS = 10.0.0.1\n\n[Peer]\nPublicKey = …\nEndpoint = vpn.example.com:51820\nAllowedIPs = 0.0.0.0/0, ::/0',
 			'input': () => showErr(null) });
 		const loaded = E('span', { 'class': 'roam-drop-sub' }, [ 'or click to choose a file' ]);
@@ -226,7 +218,7 @@ return view.extend({
 		}, [ rc.icon('shield', 22), E('strong', {}, [ 'Drop your .conf file here' ]), loaded, chooser ]);
 		const filePane = E('div', {}, [
 			zone,
-			E('label', { 'class': 'roam-field-label', 'style': 'margin-top:14px' }, [ 'Contents (you can also paste them here)' ]),
+			E('label', { 'class': 'roam-field-label roam-mt-14' }, [ 'Contents (you can also paste them here)' ]),
 			ta
 		]);
 
@@ -247,8 +239,8 @@ return view.extend({
 			]);
 		};
 		const manualPane = E('div', { 'style': 'display:none' }, [
-			E('p', { 'class': 'roam-muted roam-small', 'style': 'margin:0 0 10px' }, [ 'Copy each value from your VPN provider\'s WireGuard settings.' ]),
-			E('div', { 'class': 'roam-section-title', 'style': 'margin-top:0' }, [ 'This router (Interface)' ]),
+			E('p', { 'class': 'roam-muted roam-small roam-pane-intro' }, [ 'Copy each value from your VPN provider\'s WireGuard settings.' ]),
+			E('div', { 'class': 'roam-section-title roam-mt-0' }, [ 'This router (Interface)' ]),
 			E('div', { 'class': 'roam-fields' }, [
 				field('privatekey', 'Private key', null, { secret: true, mono: true, wide: true, ph: '44 characters, ends with =' }),
 				field('address', 'Tunnel address', 'Separate several with commas.', { ph: '10.2.0.2/32' }),
@@ -289,9 +281,9 @@ return view.extend({
 
 		ui.showModal('WireGuard configuration', [
 			E('p', { 'class': 'roam-muted' }, [ 'Get a WireGuard configuration from your VPN provider (Mullvad, Proton VPN, IVPN, your own server, …). Drop the .conf file, choose it, paste it, or type the values in.' ]),
-			E('div', { 'class': 'roam-seg', 'role': 'tablist', 'style': 'margin-bottom:14px' }, tabs),
+			E('div', { 'class': 'roam-seg roam-mb-14', 'role': 'tablist' }, tabs),
 			filePane, manualPane, err,
-			E('div', { 'class': 'right', 'style': 'margin-top:14px' }, [
+			E('div', { 'class': 'right roam-mt-14' }, [
 				E('button', { 'class': 'btn', 'click': ui.hideModal }, [ 'Cancel' ]), ' ',
 				E('button', { 'class': 'btn cbi-button-action', 'click': () => {
 					let t = ta.value;
@@ -371,22 +363,22 @@ return view.extend({
 	teleportModal() {
 		const err = E('div', { 'class': 'roam-drop-err', 'role': 'alert', 'style': 'display:none' });
 		const showErr = (m) => { err.textContent = m || ''; err.style.display = m ? '' : 'none'; };
-		const link = E('input', { 'type': 'text', 'name': 'tp_invite', 'class': 'cbi-input-text roam-mono', 'style': 'width:100%;box-sizing:border-box',
+		const link = E('input', { 'type': 'text', 'name': 'tp_invite', 'class': 'cbi-input-text roam-mono roam-full',
 			'placeholder': 'https://teleport.ui.link/…', 'autocomplete': 'off', 'spellcheck': 'false', 'input': () => showErr(null) });
-		const name = E('input', { 'type': 'text', 'name': 'tp_name', 'class': 'cbi-input-text', 'style': 'width:100%;box-sizing:border-box',
+		const name = E('input', { 'type': 'text', 'name': 'tp_name', 'class': 'cbi-input-text roam-full',
 			'value': uci.get('system', '@system[0]', 'hostname') || 'Roam travel router', 'maxlength': 64 });
 		ui.showModal('Connect with UniFi Teleport', [
 			E('p', { 'class': 'roam-muted' }, [ 'Teleport connects this router to your home UniFi gateway (Dream Machine, Cloud Gateway, …), without port forwarding. All of your devices\' traffic then goes through your home Internet connection.' ]),
-			E('ol', { 'class': 'roam-small', 'style': 'margin:0 0 12px 18px;padding:0' }, [
+			E('ol', { 'class': 'roam-small roam-steps' }, [
 				E('li', {}, [ 'In UniFi Network on your gateway: Settings › VPN › Teleport. Make sure Teleport is on.' ]),
 				E('li', {}, [ 'Create an invitation and copy its link (https://teleport.ui.link/…). A link works once, for one device, within 24 hours.' ]),
 				E('li', {}, [ 'Paste the link here.' ])
 			]),
 			E('label', { 'class': 'roam-field-label' }, [ 'Invite link' ]), link,
-			E('label', { 'class': 'roam-field-label', 'style': 'margin-top:10px' }, [ 'Name shown in UniFi' ]), name,
-			E('p', { 'class': 'roam-muted roam-small', 'style': 'margin-top:12px' }, [ 'Experimental: Ubiquiti does not offer Teleport for other devices, so Roam uses an independent, open-source client (teleport-client, MIT licence). A UniFi update can stop it working until Roam is updated. Do not use it as your only way to reach the Internet.' ]),
+			E('label', { 'class': 'roam-field-label roam-mt-10' }, [ 'Name shown in UniFi' ]), name,
+			E('p', { 'class': 'roam-muted roam-small roam-mt-12' }, [ 'Experimental: Ubiquiti does not offer Teleport for other devices, so Roam uses an independent, open-source client (teleport-client, MIT licence). A UniFi update can stop it working until Roam is updated. Do not use it as your only way to reach the Internet.' ]),
 			err,
-			E('div', { 'class': 'right', 'style': 'margin-top:14px' }, [
+			E('div', { 'class': 'right roam-mt-14' }, [
 				E('button', { 'class': 'btn', 'click': ui.hideModal }, [ 'Cancel' ]), ' ',
 				E('button', { 'class': 'btn cbi-button-action', 'click': () => {
 					const m = link.value.trim().match(INVITE);
@@ -424,7 +416,7 @@ return view.extend({
 	teleportCard(status) {
 		const st = (status && status.teleport) || {}, now = status ? status.now : Math.floor(Date.now() / 1000);
 		const sec = uci.get('network', TP);
-		const tag = E('span', { 'class': 'roam-pill', 'style': 'margin-left:6px' }, [ 'Experimental' ]);
+		const tag = E('span', { 'class': 'roam-pill roam-ml-6' }, [ 'Experimental' ]);
 
 		if (!sec)
 			return rc.card({ icon: 'globe', title: 'UniFi Teleport', off: true, pill: 'Not set up',
@@ -453,14 +445,14 @@ return view.extend({
 		}
 		return rc.card({ icon: 'globe', title: 'UniFi Teleport', off: state != 'connected', pill: label, pillClass: cls,
 			body: [
-				E('p', { 'class': 'roam-muted roam-small', 'style': 'margin-top:0' }, [ 'Traffic goes through your home UniFi gateway. ', tag ]),
+				E('p', { 'class': 'roam-muted roam-small roam-mt-0' }, [ 'Traffic goes through your home UniFi gateway. ', tag ]),
 				rc.kv([
 					[ 'Home network', st.console || null ],
 					[ 'Tunnel address', on && st.client_ip ? st.client_ip : null ],
 					[ 'Connected for', on && state == 'connected' && since != null ? rc.duration(since) : null ],
 					[ 'Status', on && state != 'connected' && fresh_ ? ({ handshake: 'reaching your gateway', connecting: pairing ? 'redeeming the invite link' : 'contacting the UniFi cloud', unhealthy: 'connection lost, finding a new path', refused: 'the UniFi gateway no longer accepts this router', error: /\b4\d\d\b/.test(st.error || '') ? (pairing ? 'the UniFi cloud refused the invite link' : 'the UniFi cloud refused the connection') : (st.error || 'unknown error') }[state] || state) : null ]
 				]),
-				hint ? E('p', { 'class': 'roam-muted roam-small', 'style': 'margin-top:10px' }, [ hint ]) : this.progressLine(TP, status)
+				hint ? E('p', { 'class': 'roam-muted roam-small roam-mt-10' }, [ hint ]) : this.progressLine(TP, status)
 			],
 			actions: [
 				needInvite ? E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, 'teleportModal') }, [ 'Add new invite link' ]) : '',
@@ -660,7 +652,7 @@ return view.extend({
 				[ 'Sent', enabled ? rc.bytes(st.tx) : null ]
 			]),
 			progress,
-			(enabled && !live && !progress) ? E('p', { 'class': 'roam-muted roam-small', 'style': 'margin-top:10px' }, [ 'While the tunnel is connecting, traffic is routed into the tunnel and will not get through. If this lasts more than a minute, check the configuration or turn the VPN off.' ]) : ''
+			(enabled && !live && !progress) ? E('p', { 'class': 'roam-muted roam-small roam-mt-10' }, [ 'While the tunnel is connecting, traffic is routed into the tunnel and will not get through. If this lasts more than a minute, check the configuration or turn the VPN off.' ]) : ''
 			],
 			actions: [
 				E('button', { 'class': 'btn ' + (enabled ? 'cbi-button' : 'cbi-button-action'), 'click': ui.createHandlerFn(this, () => this.toggle(IFACE, !enabled)) },
@@ -687,7 +679,7 @@ return view.extend({
 				E('button', { 'class': 'btn', 'click': ui.hideModal }, [ 'Cancel' ]), ' ',
 				E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, () => {
 					if (sel.value) uci.set('roam', 'main', 'vpn_company', sel.value); else uci.unset('roam', 'main', 'vpn_company');
-					return uci.save().then(() => callUciCommit('roam')).then(refreshChanges).then(() => ui.hideModal());
+					return rc.saveCommit('roam').then(() => ui.hideModal());
 				}) }, [ 'Save' ])
 			])
 		]);

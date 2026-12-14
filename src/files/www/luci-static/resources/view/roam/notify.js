@@ -1,7 +1,6 @@
 'use strict';
 'require view';
 'require uci';
-'require rpc';
 'require ui';
 'require fs';
 'require roam.common as rc';
@@ -11,12 +10,6 @@
 
 const S = 'notify';
 const NOTIFY = '/usr/libexec/roam/notify';
-const callUciCommit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ] });
-
-/* uci.save() reloads the config, and LuCI then counts the staged changes for its
-   "Unsaved Changes" bar. They are committed straight after, so count again (else the
-   bar stays, and opening it says there is nothing to apply). */
-function refreshChanges() { return L.resolveDefault(ui.changes.init(), null); }
 
 const EVENTS = [
 	[ 'device', 'New devices', 'A device joins your Wi-Fi or guest network for the first time.' ],
@@ -50,7 +43,7 @@ function on(o) { return get(o) == '1'; }
 function sw(checked, label, sub) {
 	const box = E('input', { 'type': 'checkbox', 'role': 'switch', 'checked': checked ? '' : null });
 	return { box, node: E('label', { 'class': 'roam-switch' }, [ box, E('span', { 'class': 'roam-switch-track', 'aria-hidden': 'true' }),
-		E('span', {}, [ label, sub ? E('span', { 'class': 'roam-muted roam-small', 'style': 'display:block;font-weight:400' }, [ sub ]) : '' ]) ]) };
+		E('span', {}, [ label, sub ? E('span', { 'class': 'roam-muted roam-small roam-switch-sub' }, [ sub ]) : '' ]) ]) };
 }
 
 function field(label, input, o) {
@@ -127,7 +120,7 @@ return view.extend({
 	save(quiet) {
 		try { this.collect(); }
 		catch (e) { rc.note(String(e), 'warning'); return Promise.resolve(false); }
-		return uci.save().then(() => callUciCommit('roam')).then(refreshChanges).catch((e) => {
+		return rc.saveCommit('roam').catch((e) => {
 			rc.note('Saving failed: ' + ((e && e.message) || e), 'danger');
 			throw e;
 		}).then(() => {
@@ -195,18 +188,18 @@ return view.extend({
 		f.res_ntfy = E('div', { 'class': 'roam-small', 'aria-live': 'polite' });
 		const gen = E('button', { 'type': 'button', 'class': 'btn cbi-button', 'click': () => fs.exec(NOTIFY, [ 'topic' ]).then((r) => { if (r.stdout) f.topic.value = r.stdout.trim(); }) }, [ 'Generate' ]);
 		if (!f.topic.value) gen.click();
-		const qrBox = qr ? E('div', { 'style': 'width:132px;height:132px;background:#fff;padding:6px;border-radius:8px;flex:none' }) : '';
+		const qrBox = qr ? E('div', { 'class': 'roam-qr' }) : '';
 		if (qrBox) { qrBox.innerHTML = qr; const s = qrBox.querySelector('svg'); if (s) { s.setAttribute('width', '100%'); s.setAttribute('height', '100%'); } }
 		const ntfyCard = rc.card({ icon: 'phone', title: 'Phone', pill: on('ntfy_enabled') ? 'On' : 'Off', pillClass: on('ntfy_enabled') ? 'ok' : '', body: [
 			ntfy.node,
-			E('ol', { 'class': 'roam-small', 'style': 'margin:6px 0 12px 18px;padding:0;list-style:decimal' }, [
+			E('ol', { 'class': 'roam-small roam-steps roam-mt-6' }, [
 				E('li', {}, [ 'Install the free ntfy app: ', E('a', { 'href': 'https://apps.apple.com/app/ntfy/id1625396347', 'target': '_blank', 'rel': 'noopener' }, [ 'iPhone' ]), ' or ',
 					E('a', { 'href': 'https://play.google.com/store/apps/details?id=io.heckel.ntfy', 'target': '_blank', 'rel': 'noopener' }, [ 'Android' ]), '.' ]),
 				E('li', {}, [ 'Click Save, then in the app tap +, and subscribe to the topic below' + (qr ? ' (or scan the code with the phone\'s camera).' : '.') ]),
 				E('li', {}, [ 'Click "Send test".' ])
 			]),
-			E('div', { 'style': 'display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap' }, [
-				E('div', { 'class': 'roam-fields', 'style': 'flex:1;min-width:240px' }, [
+			E('div', { 'class': 'roam-qr-row' }, [
+				E('div', { 'class': 'roam-fields roam-qr-fields' }, [
 					field('Topic', E('div', { 'class': 'roam-field-row' }, [ f.topic, gen ]), { wide: true,
 						hint: 'Anyone who knows the topic name can read its messages. Keep the random name private.' }),
 					field('Server', f.server, { wide: true }),
@@ -245,7 +238,7 @@ return view.extend({
 		pickProvider(!get('smtp_host'));
 		const emailCard = rc.card({ icon: 'mail', title: 'Email', pill: on('email_enabled') ? 'On' : 'Off', pillClass: on('email_enabled') ? 'ok' : '', body: [
 			email.node,
-			E('div', { 'class': 'roam-fields', 'style': 'margin-top:8px' }, [
+			E('div', { 'class': 'roam-fields roam-mt-8' }, [
 				field('Email provider', f.provider, { wide: true }),
 				E('div', { 'class': 'roam-field wide' }, [ hint ]),
 				custom,

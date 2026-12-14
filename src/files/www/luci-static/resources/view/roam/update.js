@@ -3,18 +3,11 @@
 'require fs';
 'require uci';
 'require ui';
-'require rpc';
 'require roam.common as rc';
 
 /* Roam updates: only from this project's signed GitHub releases (see
    /usr/libexec/roam/update). Never installs stock OpenWrt, which would remove Roam. */
 
-const callUciCommit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ] });
-
-/* uci.save() reloads the config, and LuCI then counts the staged changes for its
-   "Unsaved Changes" bar. They are committed straight after, so count again (else the
-   bar stays, and opening it says there is nothing to apply). */
-function refreshChanges() { return L.resolveDefault(ui.changes.init(), null); }
 const RUNNING = [ 'requested', 'downloading', 'verifying', 'installing', 'restarting' ];
 const DEVICE = {
 	rpi4: 'Raspberry Pi 4 (standalone router)',
@@ -53,7 +46,7 @@ return view.extend({
 		const auto = E('input', { 'type': 'checkbox', 'role': 'switch', 'checked': uci.get('roam', 'update', 'auto') != '0' ? '' : null,
 			'change': (ev) => {
 				uci.set('roam', 'update', 'auto', ev.target.checked ? '1' : '0');
-				return uci.save().then(() => callUciCommit('roam')).then(refreshChanges).catch(() => {});
+				return rc.saveCommit('roam').catch(() => {});
 			} });
 
 		const pill = running ? [ 'Updating', 'warn' ] : i.error ? [ 'Check failed', 'bad' ] : newer ? [ 'Update available', 'warn' ]
@@ -68,7 +61,7 @@ return view.extend({
 			])
 		];
 		if (i.error)
-			body.push(E('div', { 'class': 'alert-message warning', 'style': 'margin-top:12px' }, [ i.error ]));
+			body.push(E('div', { 'class': 'alert-message warning roam-mt-12' }, [ i.error ]));
 		else if (newer)
 			body.push(E('div', { 'class': 'roam-update-new' }, [
 				E('strong', {}, [ 'Roam ' + i.latest ]),
@@ -76,14 +69,14 @@ return view.extend({
 				i.notes ? E('div', {}, [ E('a', { 'href': i.notes, 'target': '_blank', 'rel': 'noopener' }, [ 'What\'s new' ]) ]) : ''
 			]));
 		else if (i.latest)
-			body.push(E('p', { 'class': 'roam-muted roam-small', 'style': 'margin-top:12px' }, [ 'You have the newest version.' ]));
+			body.push(E('p', { 'class': 'roam-muted roam-small roam-mt-12' }, [ 'You have the newest version.' ]));
 
 		if (st.state && st.state != 'idle')
 			body.push(this.progress(st));
 
-		body.push(E('label', { 'class': 'roam-switch', 'style': 'margin-top:18px' }, [ auto, E('span', { 'class': 'roam-switch-track', 'aria-hidden': 'true' }),
+		body.push(E('label', { 'class': 'roam-switch roam-mt-18' }, [ auto, E('span', { 'class': 'roam-switch-track', 'aria-hidden': 'true' }),
 			E('span', {}, [ 'Check for updates every day' ]) ]));
-		body.push(E('p', { 'class': 'roam-muted roam-small', 'style': 'margin:4px 0 0' }, [
+		body.push(E('p', { 'class': 'roam-muted roam-small roam-switch-note' }, [
 			'Only checks; nothing is installed until you click Install. The Dashboard shows when an update is available.' ]));
 
 		const actions = [];
@@ -94,7 +87,7 @@ return view.extend({
 
 		this.box.replaceChildren(E('div', { 'class': 'roam-grid' }, [
 			rc.card({ icon: 'update', title: 'Firmware', pill: pill[0], pillClass: pill[1], body: body, actions: actions }),
-			rc.card({ icon: 'shield', title: 'How updates work', body: [ E('ul', { 'class': 'roam-muted roam-small', 'style': 'margin:0 0 0 18px;padding:0;list-style:disc;line-height:1.6' },
+			rc.card({ icon: 'shield', title: 'How updates work', body: [ E('ul', { 'class': 'roam-muted roam-small roam-bullets' },
 				(i.target == 'container' ? [
 					'The Pi downloads the new router and apps first, while you still have Internet.',
 					'It then restarts the router with the new version and your settings (Wi-Fi goes away for 1 to 2 minutes).',
@@ -113,7 +106,7 @@ return view.extend({
 		const labels = { requested: 'Waiting for the Pi to start the update', downloading: 'Downloading', verifying: 'Checking the download',
 			installing: 'Installing', restarting: 'Restarting', done: 'Updated', failed: 'Update failed', rolledback: 'Update undone' };
 		const cls = st.state == 'done' ? 'notice' : (st.state == 'failed' || st.state == 'rolledback') ? 'warning' : 'info';
-		return E('div', { 'class': 'alert-message ' + cls, 'style': 'margin-top:12px' }, [
+		return E('div', { 'class': 'alert-message roam-mt-12 ' + cls }, [
 			E('strong', {}, [ labels[st.state] || st.state ]), st.message ? E('div', {}, [ st.message ]) : ''
 		]);
 	},

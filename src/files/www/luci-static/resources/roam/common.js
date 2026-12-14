@@ -3,8 +3,11 @@
 'require ui';
 'require uci';
 'require fs';
+'require rpc';
 
 /* Shared helpers for the Roam pages. */
+
+const callUciCommit = rpc.declare({ object: 'uci', method: 'commit', params: [ 'config' ] });
 
 const ICONS = {
 	globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20',
@@ -117,7 +120,7 @@ return baseclass.extend({
 		const clone = (clones && clones.length) ? E('select', { 'change': (ev) => { if (ev.target.value) input.value = ev.target.value; ev.target.selectedIndex = 0; } },
 			[ E('option', { 'value': '' }, [ 'Copy from device…' ]) ].concat(clones.map((c) => E('option', { 'value': c.mac }, [ c.label + ' (' + c.mac + ')' ])))) : '';
 		const custom = E('div', { 'class': 'roam-mac' }, [ input, gen, clone ]);
-		const hint = E('div', { 'class': 'roam-muted roam-small', 'style': 'margin-top:6px' });
+		const hint = E('div', { 'class': 'roam-muted roam-small roam-mt-6' });
 
 		const seg = E('div', { 'class': 'roam-seg' });
 		const modes = [ [ 'factory', 'Factory' ], [ 'random', 'Random' ], [ 'custom', 'Custom' ] ];
@@ -137,7 +140,7 @@ return baseclass.extend({
 		refresh();
 
 		return {
-			node: E('div', {}, [ seg, E('div', { 'style': 'margin-top:10px' }, [ custom ]), hint ]),
+			node: E('div', {}, [ seg, E('div', { 'class': 'roam-mt-10' }, [ custom ]), hint ]),
 			getValue() {
 				if (mode == 'factory') return '';
 				if (mode == 'random') return 'random';
@@ -153,6 +156,17 @@ return baseclass.extend({
 	   the router becomes unreachable). */
 	apply() {
 		return uci.save().then(() => ui.changes.apply(true));
+	},
+
+	/* Save staged UCI changes and commit one config straight away, without LuCI's
+	   apply/rollback. uci.save() reloads the config, and LuCI then counts the staged
+	   changes for its "Unsaved Changes" bar. They are committed straight after, so count
+	   again (else the bar stays, and opening it says there is nothing to apply).
+	   ignoreCommitError: carry on even if the commit fails. */
+	saveCommit(config, ignoreCommitError) {
+		return uci.save()
+			.then(() => ignoreCommitError ? L.resolveDefault(callUciCommit(config)) : callUciCommit(config))
+			.then(() => L.resolveDefault(ui.changes.init(), null));
 	},
 
 	/* Apply a MAC change: schedule a restart of the radio once the new value is

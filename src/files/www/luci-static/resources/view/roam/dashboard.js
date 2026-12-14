@@ -64,7 +64,7 @@ return view.extend({
 			const blocked = portal.state == 'portal' || portal.state == 'offline' || portal.signin_ip;
 			inet = rc.card({ icon: 'globe', badge: isp.badge(provider), title: 'Internet', pill: portal.signin_ip ? 'Signing in' : portal.state == 'portal' ? 'Sign-in needed' : portal.state == 'offline' ? 'No Internet' : 'Connected',
 				pillClass: blocked ? 'warn' : 'ok', body: [
-				E('div', { 'class': 'roam-big', 'style': 'margin-bottom:10px' }, [ via ]),
+				E('div', { 'class': 'roam-big roam-mb-10' }, [ via ]),
 				signin,
 				rc.kv(isp.rows(provider).concat([
 					[ 'Local IP', wan.getIPAddr() ],
@@ -97,8 +97,8 @@ return view.extend({
 				noRadio ? E('p', { 'class': 'roam-muted' }, [ 'Plug in a USB Wi-Fi adapter to broadcast your Wi-Fi. The Pi\'s built-in Wi-Fi only connects to networks.' ]) :
 				setup ? E('p', { 'class': 'roam-muted' }, [ 'Wi-Fi is off until you set it up with your own name and password.' ]) : '',
 				aps.length ? E('ul', { 'class': 'roam-list' }, apRows) : ((setup || noRadio) ? '' : E('p', { 'class': 'roam-muted' }, [ 'No Wi-Fi network is being broadcast.' ])),
-				defKey ? E('div', { 'class': 'alert-message warning', 'style': 'margin:12px 0 0' }, [ 'The Wi-Fi password is still the default. Change it on the Wireless page.' ]) : '',
-				tmpKey ? E('div', { 'class': 'alert-message warning', 'style': 'margin:12px 0 0' }, [ 'Wi-Fi still uses its first-start password (roam-wifi.txt on the SD card). Choose your own on the Wireless page.' ]) : ''
+				defKey ? E('div', { 'class': 'alert-message warning roam-card-alert' }, [ 'The Wi-Fi password is still the default. Change it on the Wireless page.' ]) : '',
+				tmpKey ? E('div', { 'class': 'alert-message warning roam-card-alert' }, [ 'Wi-Fi still uses its first-start password (roam-wifi.txt on the SD card). Choose your own on the Wireless page.' ]) : ''
 			], actions: [ (setup && !noRadio) ? E('a', { 'class': 'btn cbi-button-action', 'href': L.url('admin/roam/wireless') }, [ 'Set up Wi-Fi' ])
 				: E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/roam/wireless') }, [ 'Manage' ]) ] });
 
@@ -108,7 +108,7 @@ return view.extend({
 		const nLeases = (leases.dhcp_leases || []).length;
 		const clientCard = rc.card({ icon: 'users', title: 'Clients', body: [
 			E('div', { 'class': 'roam-big' }, [ String(wifiClients) ]),
-			E('div', { 'class': 'roam-muted', 'style': 'margin-bottom:10px' }, [ 'connected over Wi-Fi' ]),
+			E('div', { 'class': 'roam-muted roam-mb-10' }, [ 'connected over Wi-Fi' ]),
 			rc.kv([ [ 'Devices with an address (DHCP)', String(nLeases) ] ])
 		], actions: [ E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/roam/clients') }, [ 'View clients' ]) ] });
 
@@ -150,7 +150,7 @@ return view.extend({
 				[ 'Memory', memPct + '% used' ]
 			]),
 			E('div', { 'class': 'roam-bar' }, [ E('span', { 'style': 'width:' + memPct + '%' }) ]),
-			(this.upd && this.upd.newer === true) ? E('div', { 'class': 'alert-message notice', 'style': 'margin:12px 0 0' }, [
+			(this.upd && this.upd.newer === true) ? E('div', { 'class': 'alert-message notice roam-card-alert' }, [
 				'Roam ' + this.upd.latest + ' is available. ', E('a', { 'href': L.url('admin/roam/update') }, [ 'See Updates' ]) ]) : ''
 		], actions: [ E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/roam/system') }, [ 'Manage' ]),
 			E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/roam/update') }, [ 'Updates' ]) ] });
@@ -203,7 +203,7 @@ return view.extend({
 			return E('div', { 'class': 'roam-alert', 'role': 'status' }, [
 				E('strong', {}, [ st.signin_ip == me ? 'Sign in on this device now' : 'Sign-in mode is on for ' + st.signin_ip ]),
 				E('p', { 'class': 'roam-small' }, [ 'Open any web page and the network\'s sign-in page appears (if it does not, use the button). Protection comes back on by itself as soon as you are signed in, or in ' + left + ' min.' ]),
-				E('div', { 'class': 'roam-actions', 'style': 'margin-top:8px' }, [
+				E('div', { 'class': 'roam-actions roam-mt-8' }, [
 					E('a', { 'class': 'btn cbi-button-action', 'href': SIGNIN_PAGE, 'target': '_blank', 'rel': 'noopener' }, [ 'Open sign-in page' ]),
 					E('button', { 'class': 'btn cbi-button', 'click': ui.createHandlerFn(this, () => fs.exec(PORTAL, [ 'end' ])) }, [ 'Done / cancel' ])
 				])
@@ -216,7 +216,7 @@ return view.extend({
 				? 'Hotel and airport networks show a sign-in page' + (st.portal ? ' (' + st.portal + ')' : '') + ' before they let you out. Your VPN cannot connect until then.'
 				: 'If this network has a sign-in page, sign in here. Otherwise the network itself may be down.',
 				' Sign-in lets only this device past the VPN and kill switch for up to 10 minutes; everything else stays protected.' ]),
-			E('div', { 'class': 'roam-actions', 'style': 'margin-top:8px' }, [
+			E('div', { 'class': 'roam-actions roam-mt-8' }, [
 				E('button', { 'class': 'btn cbi-button-action', 'click': ui.createHandlerFn(this, () => {
 					if (!/^\d+\.\d+\.\d+\.\d+$/.test(me))
 						return rc.note('Open this page at http://' + (uci.get('network', 'lan', 'ipaddr') || '192.168.8.1') + ' (not by name or IPv6) and try again.', 'warning');

@@ -1,8 +1,8 @@
 # Roam PCIe I/O board (rev 0.1, schematic stage, not built)
 
 A custom board that sits **beside the Raspberry Pi 5** in the Roam case and hangs two
-2.5 Gb Ethernet ports and a Wi-Fi card off the Pi's single PCIe lane. Its stacked RJ45
-jack sits on the case's front wall right next to the Pi's USB ports.
+2.5 Gb Ethernet ports and a Wi-Fi card off the Pi's single PCIe lane. Its two RJ45 ports
+sit side by side on the case's front wall, right next to the Pi's USB ports.
 
 ![block diagram](block_diagram.png)
 
@@ -41,7 +41,7 @@ dot -Tpng -Gdpi=130 block_diagram.dot -o block_diagram.png
 |---|---|---|
 | U3 | **Diodes PI7C9X2G404SL** PCIe Gen 2 packet switch, LQFP-128 | 1 upstream + 3 downstream x1 ports, built-in 100 MHz reference clock buffer, **public datasheet**, hand-solderable package. (ASMedia switches such as the ASM1184e need an NDA for their datasheets.) |
 | U4, U5 | **Realtek RTL8125BG** 2.5 GbE controller | The chip on most 2.5 GbE cards and HATs. OpenWrt's `r8169` driver (already in the `rpi5` image) supports it. |
-| J3 | Stacked 2x1 RJ45 with 2.5GBASE-T magnetics and LEDs | One part for both ports, 16 mm wide, so the ports sit right beside the Pi's USB stacks. **Part not chosen yet.** |
+| J3 | 1x2 ganged (side-by-side) RJ45 with 2.5GBASE-T magnetics and LEDs | One part for both ports, about 32 mm wide and 13.6 mm tall, level with the Pi's Ethernet jack. Two single jacks also fit the 40 mm board edge. **Part not chosen yet.** |
 | J4 | M.2 E-key socket (TE 2199230-4 or similar) + 2230 standoff | Wi-Fi card, e.g. AMD RZ616 (MediaTek MT7922), which the `rpi5` image supports. |
 | J1 | 16-pin 0.5 mm FFC connector | Raspberry Pi 5 PCIe connector standard; opposite-side-contact cable, 50 mm or shorter. |
 | J2 | JST-PH 4-pin | 5 V from the Pi's 40-pin header (pins 2, 4 = 5 V; 6, 14 = GND). The FFC only carries 1 A. |
@@ -62,7 +62,7 @@ dot -Tpng -Gdpi=130 block_diagram.dot -o block_diagram.png
 1. **Pin numbers marked VERIFY.** The switch pin map comes from the PI7C9X2G404SL datasheet (a few rows of the summary were ambiguous: check PERP/PERN per port, and the REFCLKO pairs). The RTL8125BG pin map comes from Radxa's published Taco schematic; Realtek's datasheet needs an NDA, so cross-check against a second open design. The Pi 5 FFC pin order comes from pinoutdb.org, and Raspberry Pi's own document says pins 1 and 2 both carry 5 V. Check it against Figure 2 of the official [PCIe connector standard](https://datasheets.raspberrypi.com/pcie/pcie-connector-standard.pdf).
 2. **Switch straps and clock outputs:** SLOTCLK, PRSNT polarity, SCAN_EN, and whether the REFCLKO outputs want 49.9 Ω terminations (drawn) or the datasheet's own scheme.
 3. **RTL8125BG supply mode:** the schematic powers its cores from the external 1.0 V rail with the internal regulator off (ENSWREG low). Confirm against the reference design.
-4. **Stacked RJ45 part:** pick a 2.5G-rated 2x1 jack with LEDs and replace J3's placeholder pin numbers and footprint.
+4. **RJ45 part:** pick a 2.5G-rated 1x2 ganged jack with LEDs (or two single jacks) and replace J3's placeholder pin numbers and footprint.
 5. **Pi 5 + switch compatibility:** some PCIe switches misbehave behind a Pi 5 (see raspberrypi/linux #6471). Before ordering boards, try to find and test any PI7C9X2G404-based PCIe expansion card on a Pi 5 with an RTL8125 card behind it.
 
 ## Making it

@@ -10,7 +10,7 @@ Qty,References,Value,Footprint,MPN / example
 2,FB1 FB2,600R@100MHz 2A,Inductor_SMD:L_0603_1608Metric,Murata BLM18KG601SN1D
 1,J1,Pi 5 PCIe FFC,Connector_FFC-FPC:Hirose_FH12-16S-0.5SH_1x16-1MP_P0.50mm_Horizontal,Hirose FH12-16S-0.5SH(55)
 1,J2,5V from Pi GPIO,Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical,JST B4B-PH-K-S
-1,J3,"RJ45 2x1 stacked, magnetics, 2.5G",Roam:RJ45_2x1_Stacked_Magnetics,TBD: 2.5GBASE-T rated 2x1 stacked jack with LEDs (pin numbers are placeholders)
+1,J3,"RJ45 1x2 ganged, magnetics, 2.5G",Roam:RJ45_1x2_Ganged_Magnetics,TBD: 2.5GBASE-T rated 1x2 ganged jack with LEDs (pin numbers are placeholders)
 1,J4,M.2 E-key socket,Connector_PCBEdge:M.2_E-Key_TE_2199230-4,TE 2199230-4 (VERIFY height)
 1,L1,1uH 3A,Inductor_SMD:L_Taiyo-Yuden_MD-3030,Coilcraft XFL4020-102
 1,L2,2.2uH 2A,Inductor_SMD:L_0805_2012Metric,Murata DFE201610E-2R2M

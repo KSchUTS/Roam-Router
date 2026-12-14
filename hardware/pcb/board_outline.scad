@@ -21,7 +21,7 @@ if (show == "outline") outline();
 else {
     color("darkgreen") linear_extrude(0.1) outline();
     translate([0,0,0.2]) {
-        box([-2.5, 9.5 - 8], [22, 16], "silver", "RJ45 2x1");
+        box([-2.5, 1], [22, 32], "silver", "RJ45 1x2");
         box([28, 4], [14, 14], "dimgray", "U3 switch");
         box([24, 22], [7, 7], "dimgray", "U4");
         box([24, 31], [7, 7], "dimgray", "U5");

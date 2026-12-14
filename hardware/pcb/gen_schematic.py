@@ -5,8 +5,8 @@ The board sits beside a Raspberry Pi 5 inside the Roam case and hangs everything
 the Pi's single PCIe lane:
 
   Pi 5 PCIe FFC -> PI7C9X2G404SL PCIe switch (1 up, 3 down, Gen 2 x1)
-                     port 1 -> RTL8125BG 2.5 GbE -> lower RJ45 of a stacked 2x1 jack
-                     port 2 -> RTL8125BG 2.5 GbE -> upper RJ45
+                     port 1 -> RTL8125BG 2.5 GbE -> RJ45 A of a side-by-side 1x2 jack (next to the Pi)
+                     port 2 -> RTL8125BG 2.5 GbE -> RJ45 B (outer)
                      port 3 -> M.2 2230 E-key socket (Wi-Fi card, e.g. MT7922)
 
 Every part, pin and net is defined in this file; the script writes roam_pcie.kicad_sch
@@ -385,12 +385,12 @@ def nic(n, at, px):
 nic(1, (420, 60), 500)
 nic(2, (420, 200), 540)
 
-# =========================================================================== J3: stacked 2x1 RJ45
+# =========================================================================== J3: 1x2 ganged RJ45 (side by side)
 SHEET = "io"
 jp = []
-for side, n in (("B", 1), ("T", 2)):   # bottom port = NIC1, top port = NIC2
+for side, n in (("A", 1), ("B", 2)):   # port A (next to the Pi's USB ports) = NIC1, port B = NIC2
     N = f"NIC{n}"
-    base = 0 if side == "B" else 20
+    base = 0 if side == "A" else 20
     for i, (s, pin_off) in enumerate([("MX0+", 1), ("MX0-", 2), ("MX1+", 3), ("MX1-", 4),
                                        ("MX2+", 5), ("MX2-", 6), ("MX3+", 7), ("MX3-", 8)]):
         pair = i // 2
@@ -401,9 +401,9 @@ for side, n in (("B", 1), ("T", 2)):   # bottom port = NIC1, top port = NIC2
     jp.append((str(base + 13), f"{side}_LED2_A", "passive", "R", f"{N}_LEDA_ACT"))
     jp.append((str(base + 14), f"{side}_LED2_K", "passive", "R", f"{N}_LED_ACT"))
 jp.append(("SH", "SHIELD", "passive", "R", "GND"))
-part("J3", "RJ45_2X1_MAG", "RJ45 2x1 stacked, magnetics, 2.5G", "Roam:RJ45_2x1_Stacked_Magnetics",
-     "TBD: 2.5GBASE-T rated 2x1 stacked jack with LEDs (pin numbers are placeholders)", jp, at=(640, 120), verify=True,
-     desc="Stacked 2x1 RJ45 with integrated 2.5G magnetics")
+part("J3", "RJ45_1X2_MAG", "RJ45 1x2 ganged, magnetics, 2.5G", "Roam:RJ45_1x2_Ganged_Magnetics",
+     "TBD: 2.5GBASE-T rated 1x2 ganged jack with LEDs (pin numbers are placeholders)", jp, at=(640, 120), verify=True,
+     desc="1x2 side-by-side RJ45 with integrated 2.5G magnetics")
 c = Col(700, 100)
 C(c, "100nF", "NIC1_CT", desc="Magnetics centre tap (Realtek voltage-mode PHY: cap only)")
 C(c, "100nF", "NIC2_CT")

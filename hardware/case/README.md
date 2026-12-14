@@ -2,14 +2,14 @@
 
 A 3D-printable case for a **Raspberry Pi 5** and the custom **Roam PCIe I/O board**
 (`../pcb`). The board sits beside the Pi and carries a PCIe switch, two 2.5 Gb Ethernet
-ports in a stacked jack, and an M.2 Wi-Fi card, all running off the Pi's PCIe port.
+ports side by side in one jack, and an M.2 Wi-Fi card, all running off the Pi's PCIe port.
 The two new ports sit on the front, right beside the Pi's USB ports. Outside size about
-**105 × 93 × 41 mm** (width × depth × height, lid on, without feet).
+**105 × 93 × 37 mm** (width × depth × height, lid on, without feet).
 
 ![front](img/assembly_front.png)
 
-Front panel, left to right: Pi Ethernet (1 GbE), USB 3, USB 2, then the stacked 2.5 GbE
-jack (port B over port A).
+Front panel, left to right: Pi Ethernet (1 GbE), USB 3, USB 2, then the two 2.5 GbE
+ports side by side (A, then B), level with the Pi's own Ethernet port.
 
 ![front panel](img/front_panel.png)
 
@@ -32,7 +32,7 @@ Press F5 in OpenSCAD to see the assembly with see-through stand-ins.
 
 - **Pi 5** on the left: Ethernet/USB end at the front wall, USB-C and micro HDMI out of the
   left wall, microSD slot in the rear wall.
-- **I/O board** on the right (85 × 40 mm, 2 mm from the Pi): stacked RJ45 at the front,
+- **I/O board** on the right (85 × 40 mm, 2 mm from the Pi): side-by-side RJ45 jack at the front,
   M.2 card in the middle, PCIe FFC and 5 V connectors at the rear, facing the Pi's PCIe
   connector and GPIO header. Its outline and holes match `../pcb/board_outline.scad`.
 - **Lid:** grille over the Pi's Active Cooler, 40 mm exhaust fan over the I/O board
@@ -58,6 +58,6 @@ Print in PETG or ASA, not PLA.
 
 ## Guesses to check
 
-- Stacked RJ45 size (`rj_w`, `rj_h`), until the actual jack is chosen.
-- The opening for the stacked jack assumes it sits 9.5 mm from the board's Pi-side edge
-  (`rj_y`); the PCB layout has to put it there.
+- 1x2 RJ45 size (`rj_w` = 32, `rj_h` = 13.6 mm), until the actual jack is chosen.
+- The jack opening assumes the jack starts 1 mm from the board's Pi-side edge (centre at
+  `rj_y` = 17 mm); the PCB layout has to put it there.

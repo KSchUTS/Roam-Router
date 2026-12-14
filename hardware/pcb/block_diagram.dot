@@ -12,7 +12,7 @@ digraph roam {
     sw   [label="U3 PI7C9X2G404SL\nPCIe Gen 2 switch\n1 up, 3 down (x1)\n+ refclk buffer"];
     nic1 [label="U4 RTL8125BG\n2.5 GbE"];
     nic2 [label="U5 RTL8125BG\n2.5 GbE"];
-    rj   [label="J3 stacked 2x1 RJ45\n2.5G magnetics + LEDs\n(front, beside the Pi's USB)"];
+    rj   [label="J3 1x2 RJ45, side by side\n2.5G magnetics + LEDs\n(front, beside the Pi's USB)"];
     m2   [label="J4 M.2 E-key 2230\nMT7922 Wi-Fi card"];
   }
   ant  [label="2x RP-SMA antennas\n(case lid)", fillcolor="#fff4e0", color="#b07a1e"];
@@ -24,7 +24,7 @@ digraph roam {
   sw -> nic1 [label="port 1 + refclk 1", penwidth=2];
   sw -> nic2 [label="port 2 + refclk 2", penwidth=2];
   sw -> m2 [label="port 3 + refclk 3", penwidth=2];
-  nic1 -> rj [label="MDI x4 (lower)"];
-  nic2 -> rj [label="MDI x4 (upper)"];
+  nic1 -> rj [label="MDI x4 (port A)"];
+  nic2 -> rj [label="MDI x4 (port B)"];
   m2 -> ant [label="2x MHF4 pigtail"];
 }

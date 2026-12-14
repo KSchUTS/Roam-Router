@@ -1,9 +1,9 @@
 // Roam router case for Raspberry Pi 5, v4: with the custom Roam PCIe I/O board
 // (hardware/pcb). The board sits beside the Pi on its right and carries a PCIe switch,
-// two RTL8125BG 2.5 GbE ports in a stacked 2x1 RJ45 jack, and an M.2 E-key Wi-Fi card.
+// two RTL8125BG 2.5 GbE ports in a side-by-side 1x2 RJ45 jack, and an M.2 E-key Wi-Fi card.
 // It connects to the Pi with one short PCIe FFC cable and a 4-wire 5 V cable.
 //
-//   front wall, left to right:  [Pi Ethernet] [USB 3] [USB 2] [2.5G B over 2.5G A]
+//   front wall, left to right:  [Pi Ethernet] [USB 3] [USB 2] [2.5G A] [2.5G B]
 //
 // Render one part at a time:
 //   openscad -D 'part="base"' -o base.stl roam_case.scad
@@ -41,13 +41,13 @@ io_l      = 85;             // same length as the Pi
 io_w      = 40;
 io_gap    = 2;              // Pi edge to I/O board edge
 io_holes  = [[23,3.5],[81.5,3.5],[3.5,36.5],[81.5,36.5]];   // board x from the jack end, y from the Pi side; must match hardware/pcb/board_outline.scad
-rj_w      = 16.0;           // GUESS: stacked 2x1 RJ45 body width
-rj_h      = 25.6;           // GUESS: stacked 2x1 RJ45 body height above the PCB
-rj_y      = 9.5;            // jack centre from the board's Pi-side edge (as close to the USB ports as the layout allows)
+rj_w      = 32.0;           // GUESS: 1x2 ganged RJ45 body width (two ports side by side)
+rj_h      = 13.6;           // GUESS: 1x2 ganged RJ45 body height above the PCB
+rj_y      = 17;             // jack centre from the board's Pi-side edge (1 mm in, as close to the USB ports as the layout allows)
 m2_at     = [42, 10];       // M.2 2230 card position on the board (x from jack end, y from Pi side)
 
 /* [Height] */
-inner_h   = 36;             // stacked RJ45 top is about 32 mm above the floor
+inner_h   = 32;             // Pi USB jacks top out about 23 mm above the floor; the lid fan needs 10 mm over the board
 
 /* [Cooling] */
 fan40     = true;           // 40 mm fan in the lid over the I/O board, blowing out
@@ -60,7 +60,7 @@ standoff_d    = 6;
 standoff_hole = 2.2;        // M2.5 self-tapping; 3.6 for heat-set inserts
 post_d        = 8;
 post_hole     = 2.6;        // M3 self-tapping; 4.0 for heat-set inserts
-post_len      = 12;
+post_len      = 10;
 lid_screw     = 3.4;
 lid_head      = 6.2;
 feet_d        = 10.5;
@@ -97,7 +97,7 @@ module io_place() { translate([io_x0, front_gap, standoff_h]) rotate([0,0,90]) m
 corners = [[0,0],[inner_w,0],[0,inner_d],[inner_w,inner_d]];
 function post_c(c) = [c[0] == 0 ? -0.6 : inner_w + 0.6, c[1] == 0 ? -0.6 : inner_d + 0.6];
 ant_pos = [[12, 10], [io_x0 + io_w - 8, inner_d - 9]];  // front-left and rear-right, about 105 mm apart
-fan_c = [io_x0 + io_w/2, front_gap + 46];       // clear of the stacked jack (front) and the rear antenna
+fan_c = [io_x0 + io_w/2, front_gap + 46];       // clear of the RJ45 jack (front) and the rear antenna
 
 // ---------------------------------------------------------------- helpers
 module rounded_box(w, d, h, r) { hull() for (x=[r, w-r], y=[r, d-r]) translate([x,y,0]) cylinder(r=r, h=h); }
@@ -138,7 +138,7 @@ module base() {
         for (h = io_holes) io_place() translate([h[0], h[1], -standoff_h - floor_t - 1]) cylinder(d=standoff_hole, h=standoff_h + floor_t + 2);
         for (c = corners) translate([post_c(c)[0], post_c(c)[1], inner_h - 10]) cylinder(d=post_hole, h=11);
 
-        // front wall: Pi 5 Ethernet + USB, then the stacked 2.5 GbE jack right beside them
+        // front wall: Pi 5 Ethernet + USB, then the two side-by-side 2.5 GbE jacks right beside them
         for (j = pi_jacks) wall_hole_y(-wall, bx(j[0]), pcb_top + j[2]/2, j[1] + 1.6, j[2] + 1.6);
         wall_hole_y(-wall, io_x0 + rj_y, pcb_top + rj_h/2, rj_w + 1.6, rj_h + 1.6);
         // left wall: USB-C power and micro HDMI
@@ -151,7 +151,7 @@ module base() {
         // intake: floor under both boards, both side walls high, rear wall
         pi_place() translate([14, 10, -standoff_h - floor_t/2]) slots(44, 36, false);
         translate([io_x0 + 8, 30, -floor_t/2]) slots(io_w - 16, 48, true);
-        translate([-wall/2, 6, 22]) rotate([90,0,90]) slots(34, 10, true);
+        translate([-wall/2, 6, 17]) rotate([90,0,90]) slots(34, 10, true);
         translate([inner_w + wall/2, 30, 14]) rotate([90,0,90]) slots(50, 16, true);
         translate([bx(8), inner_d + wall/2, 16]) rotate([90,0,0]) slots(inner_w - 20, 14, true);
         for (x = [10, inner_w - 10], y = [10, inner_d - 10]) translate([x, y, -floor_t - eps]) cylinder(d=feet_d, h=feet_depth);
@@ -202,7 +202,7 @@ module ghosts() {
     }
     %io_place() {
         color("navy", 0.6) cube([io_l, io_w, pcb_t]);
-        color("silver", 0.7) translate([-2.5, rj_y - rj_w/2, pcb_t]) cube([22, rj_w, rj_h]);   // stacked RJ45
+        color("silver", 0.7) translate([-2.5, rj_y - rj_w/2, pcb_t]) cube([22, rj_w, rj_h]);   // 1x2 RJ45
         color("black", 0.8) translate([28, 4, pcb_t]) cube([14, 14, 1.6]);                      // PCIe switch
         color("black", 0.8) for (y = [22, 31]) translate([24, y, pcb_t]) cube([6, 6, 1]);       // RTL8125BG x2
         color("gold", 0.6) translate([m2_at[0], m2_at[1], pcb_t + 2.5]) cube([30, 22, 1.5]);    // M.2 2230 card

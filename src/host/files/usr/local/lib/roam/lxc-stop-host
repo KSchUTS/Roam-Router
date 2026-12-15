@@ -11,4 +11,8 @@ done
 for n in $(timeout 10 nsenter --net="$ns" iw phy 2>/dev/null | sed -n 's/^[[:space:]]*wiphy index: //p'); do
 	timeout 10 nsenter --net="$ns" iw "phy#$n" set netns 1 && logger -t roam "took Wi-Fi phy#$n back from the router"
 done
+# The PCIe Ethernet card(s) too (eth2, eth3: see roam-hotplug).
+for e in eth2 eth3; do
+	timeout 10 nsenter --net="$ns" ip link set dev "$e" netns 1 2>/dev/null && logger -t roam "took Ethernet $e back from the router"
+done
 exit 0

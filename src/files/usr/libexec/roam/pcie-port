@@ -1,0 +1,20 @@
+#!/bin/sh
+# Roam host mode (router in a container on a Pi 5): the host hands a PCIe Ethernet card
+# (2.5G HAT or M.2 card, Realtek r8169 or Intel igc) to the router as eth2.
+#   pcie-port added eth2
+# The first time it appears it becomes the Internet (WAN) port, like on a standalone Pi 5
+# (95-roam-defaults); the Pi's own port stays LAN. Later the user's choice stands.
+[ "$1" = added ] && [ -n "$2" ] || exit 1
+dev=$2
+if [ ! -e /etc/roam-pi5-ports ]; then
+	uci set network.wan.device="$dev"
+	uci set network.wan.disabled='0'
+	uci set network.wan6.device='@wan'
+	uci set network.wan6.disabled='0'
+	uci commit network
+	touch /etc/roam-pi5-ports
+	logger -t roam "2.5G port $dev is the Internet port"
+fi
+# No hotplug events reach the container: have netifd look at the new device.
+ubus call network reload 2>/dev/null
+exit 0

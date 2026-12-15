@@ -1,6 +1,7 @@
 #!/bin/sh
 # Roam running as an LXC container on Raspberry Pi OS (the "Roam host").
-# The host moves in: eth0 (the Pi's Ethernet), all Wi-Fi radios, USB tethering devices,
+# The host moves in: eth0 (the Pi's Ethernet), a PCIe Ethernet card as eth2, all Wi-Fi
+# radios, USB tethering devices,
 # and a veth link "lanhost" whose other end (on the host) is 192.168.8.2.
 
 . /lib/functions.sh
@@ -37,6 +38,9 @@ for n in games plex jellyfin photos host; do
 	uci set dhcp.roam_$n.ip='192.168.8.2'
 done
 uci commit dhcp
+
+# A PCIe Ethernet card the host handed over before the router started (eth2).
+[ -e /sys/class/net/eth2 ] && /usr/libexec/roam/pcie-port added eth2
 
 # The host keeps the clock (a container cannot set it).
 /etc/init.d/sysntpd disable 2>/dev/null

@@ -3,8 +3,9 @@
 # started: Wi-Fi radios and USB tethering adapters are moved into the router.
 #   roam-hotplug phy <phyname>
 #   roam-hotplug net <ifindex> <driver>
+#   roam-hotplug pcie    PCIe Ethernet cards (2.5G) on the host
 #   roam-hotplug watch   (started with the router) for 5 minutes, hand over radios that are
-#                        still on the host: they return late if the old router's network
+#                        still on the host (and PCIe Ethernet cards): they return late if the old router's network
 #                        lingers, and that raises no device event. Also sets up the host's
 #                        link to the router again: a router that restarts itself (no new
 #                        start of roam-router.service) brings a new, unconfigured one.
@@ -18,6 +19,24 @@ into_router() {   # into_router <phy>: move it and let the router set it up
 	while [ $i -lt 60 ] && ! router ubus call system board >/dev/null 2>&1; do sleep 1; i=$((i + 1)); done
 	router /usr/libexec/roam/radios added "$1"
 }
+# PCIe Ethernet cards (2.5G HAT or M.2 card): every one on the host except the port named
+# in the router's config (the Pi's own, eth0) goes to the router as eth2 (eth3, ...).
+pcie_nics() {
+	own=$(sed -n 's/^lxc.net.0.link = //p' /var/lib/lxc/roam/config 2>/dev/null); own=${own:-eth0}
+	n=2
+	for d in /sys/class/net/*; do
+		i=$(basename "$d")
+		[ "$i" = "$own" ] && continue
+		case "$(basename "$(readlink "$d/device/driver" 2>/dev/null)")" in r8169|r8125|igc) ;; *) continue ;; esac
+		case "$(readlink "$d/device/subsystem" 2>/dev/null)" in */pci) ;; *) continue ;; esac
+		while router test -e /sys/class/net/eth$n 2>/dev/null; do n=$((n + 1)); done
+		ip link set dev "$i" down 2>/dev/null
+		ip link set dev "$i" netns "$pid" name "eth$n" || continue
+		logger -t roam "moved Ethernet $i into the router as eth$n"
+		router /usr/libexec/roam/pcie-port added "eth$n"
+		n=$((n + 1))
+	done
+}
 router() { lxc-attach -n roam --set-var PATH=/usr/sbin:/usr/bin:/sbin:/bin -- "$@"; }
 
 if [ "$1" = watch ]; then
@@ -29,6 +48,7 @@ if [ "$1" = watch ]; then
 			for p in /sys/class/ieee80211/*; do
 				[ -e "$p" ] && into_router "$(basename "$p")"
 			done
+			pcie_nics
 			ip link show rhost >/dev/null 2>&1 && ! ip -4 addr show dev rhost | grep -q 'inet ' && /usr/local/lib/roam/host-link up
 		fi
 		sleep 3; n=$((n + 1))
@@ -44,6 +64,9 @@ phy)
 	command -v nmcli >/dev/null && nmcli radio wifi on 2>/dev/null
 	rfkill unblock all 2>/dev/null
 	into_router "$2"
+	;;
+pcie)
+	pcie_nics
 	;;
 net)
 	ifname=$(ip -o link | awk -F': ' -v i="$2" '$1 == i { sub(/@.*/, "", $2); print $2 }')

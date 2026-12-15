@@ -13,6 +13,18 @@ for p in /sys/class/ieee80211/*; do
 	[ -e "$p" ] || continue
 	timeout 10 iw phy "$(basename "$p")" set netns "$LXC_PID" && logger -t roam "moved Wi-Fi $(basename "$p") into the router"
 done
+# PCIe Ethernet cards (2.5G HAT or M.2 card, Realtek or Intel) as eth2, eth3: everything
+# but the Pi's own port (lxc.net.0.link). The router makes eth2 its Internet port (pcie-port).
+own=$(sed -n 's/^lxc.net.0.link = //p' /var/lib/lxc/roam/config 2>/dev/null); own=${own:-eth0}
+n=2
+for d in /sys/class/net/*; do
+	i=$(basename "$d")
+	[ "$i" = "$own" ] && continue
+	case "$(basename "$(readlink "$d/device/driver" 2>/dev/null)")" in r8169|r8125|igc) ;; *) continue ;; esac
+	case "$(readlink "$d/device/subsystem" 2>/dev/null)" in */pci) ;; *) continue ;; esac
+	ip link set dev "$i" down 2>/dev/null
+	timeout 10 ip link set dev "$i" netns "$LXC_PID" name "eth$n" && logger -t roam "moved Ethernet $i into the router as eth$n" && n=$((n + 1))
+done
 # Radios that return to the host later than this (see lxc-stop-host) are handed over too.
 # The host's own link is put back too when the router restarted itself.
 timeout 5 systemd-run --no-block --quiet --collect /usr/local/lib/roam/roam-hotplug watch 2>/dev/null

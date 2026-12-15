@@ -25,7 +25,8 @@ return view.extend({
 			uci.load('wireless'),
 			network.getWifiNetworks(),
 			network.getHostHints(),
-			L.resolveDefault(callLeases(), {})
+			L.resolveDefault(callLeases(), {}),
+			rc.wired()
 		]).then((r) => Promise.all(r[1].map((w) => L.resolveDefault(w.getAssocList(), []))).then((a) => { r.push(a); return r; }));
 	},
 
@@ -54,13 +55,26 @@ return view.extend({
 	},
 
 	table(data) {
-		const wifis = data[1], hints = data[2], leases = (data[3].dhcp_leases || []), assoc = data[4];
+		const wifis = data[1], hints = data[2], leases = (data[3].dhcp_leases || []), wired = data[4], assoc = data[5];
 		const clients = {};
 
 		leases.forEach((l) => {
 			const mac = (l.macaddr || '').toLowerCase();
 			if (!mac) return;
 			clients[mac] = { mac: mac, name: l.hostname, ip: l.ipaddr, conn: 'Wired / other', signal: null, expires: l.expires };
+		});
+		wired.forEach((d) => {
+			const mac = (d.mac || '').toLowerCase();
+			if (!mac) return;
+			const c = clients[mac] || (clients[mac] = { mac: mac });
+			c.ip = c.ip || d.ip;
+			/* No IPv4 lease: the name may be in a DHCPv6 lease (matched by address). */
+			if (!c.name) {
+				const l6 = (data[3].dhcp6_leases || []).filter((l) => l.hostname && L.toArray(l.ip6addrs || l.ip6addr).some((a) => (d.ip6 || []).indexOf(String(a).split('/')[0]) >= 0))[0];
+				if (l6) c.name = l6.hostname;
+			}
+			c.conn = ({ guest: 'Guest · ', iot: 'Smart devices · ' }[d.net] || '') + 'Cable';
+			c.wired = true;
 		});
 		wifis.forEach((w, i) => {
 			if (w.getMode() != 'ap') return;
@@ -78,7 +92,7 @@ return view.extend({
 			c.name = c.name || hints.getHostnameByMACAddr(c.mac) || '';
 			c.ip = c.ip || hints.getIPAddrByMACAddr(c.mac) || '';
 			return c;
-		}).sort((a, b) => (b.wifi ? 1 : 0) - (a.wifi ? 1 : 0) || (a.name || 'zz').localeCompare(b.name || 'zz'));
+		}).sort((a, b) => ((b.wifi || b.wired) ? 1 : 0) - ((a.wifi || a.wired) ? 1 : 0) || (a.name || 'zz').localeCompare(b.name || 'zz'));
 
 		if (!list.length)
 			return E('p', { 'class': 'roam-muted' }, [ 'No devices are connected right now.' ]);
@@ -89,7 +103,7 @@ return view.extend({
 				E('td', { 'data-title': 'Device' }, [ E('strong', {}, [ c.name || 'Unknown device' ]) ]),
 				E('td', { 'data-title': 'IP address' }, [ c.ip || '—' ]),
 				E('td', { 'data-title': 'MAC address', 'class': 'roam-mono' }, [ c.mac ]),
-				E('td', { 'data-title': 'Connection' }, [ c.wifi ? c.conn : E('span', { 'class': 'roam-muted' }, [ c.conn ]) ]),
+				E('td', { 'data-title': 'Connection' }, [ (c.wifi || c.wired) ? c.conn : E('span', { 'class': 'roam-muted' }, [ c.conn ]) ]),
 				E('td', { 'data-title': 'Signal' }, [ c.signal ? E('span', {}, [ rc.signal(c.signal), ' ', c.signal + ' dBm' ]) : '—' ]),
 				E('td', { 'data-title': '' }, [ c.wifi ? E('button', { 'class': 'btn cbi-button-negative', 'click': ui.createHandlerFn(this, 'block', c.mac, wifis) }, [ 'Block' ]) : '' ])
 			])))

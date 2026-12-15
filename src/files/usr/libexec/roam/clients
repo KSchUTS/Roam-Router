@@ -1,0 +1,86 @@
+#!/usr/bin/ucode -S
+// Devices connected by cable (Clients page, Dashboard).
+//
+//   clients wired    JSON: { "wired": [ { "mac", "ip", "ip6": [ ... ], "net" }, ... ] }
+//
+// DHCP leases alone miss wired devices: a device with a fixed address never has one, and a
+// lease is gone until the device renews it if dnsmasq lost it. So a wired device is a MAC the
+// LAN bridges learned on a cable port (not Wi-Fi, not the Pi host's own link) within the
+// bridge's ageing time (5 minutes); its address comes from the neighbour table.
+
+import { readfile, readlink, lsdir } from 'fs';
+import { popen } from 'fs';
+
+const NETS = { 'br-lan': 'lan', 'br-guest': 'guest', 'br-iot': 'iot' };
+/* The Pi host's own link into the router's LAN (Roam host); it is not a client. */
+const SKIP_PORTS = { lanhost: true };
+
+function hex2(n) { return sprintf('%02x', n); }
+
+/* Ports of a bridge that are cables: port number -> port name. */
+function cablePorts(br) {
+	const ports = {};
+	for (let p in (lsdir(`/sys/class/net/${br}/brif`) || [])) {
+		if (SKIP_PORTS[p] || readlink(`/sys/class/net/${p}/phy80211`) || lsdir(`/sys/class/net/${p}/wireless`))
+			continue;
+		const no = hex(trim(readfile(`/sys/class/net/${br}/brif/${p}/port_no`) || ''));
+		if (no != null && no == no) ports[no] = p;
+	}
+	return ports;
+}
+
+/* Learned (not local) MACs from the bridge's forwarding table. Each entry of
+   /sys/class/net/<br>/brforward is 16 bytes: mac[6], port_no, is_local, ageing (u32),
+   port_hi, pad, unused (u16). */
+function learned(br, ports) {
+	const raw = readfile(`/sys/class/net/${br}/brforward`) || '';
+	const macs = {};
+	for (let i = 0; i + 16 <= length(raw); i += 16) {
+		const port = ord(raw, i + 6) | (ord(raw, i + 12) << 8);
+		if (ord(raw, i + 7) || !ports[port])
+			continue;
+		const m = join(':', map([ 0, 1, 2, 3, 4, 5 ], (k) => hex2(ord(raw, i + k))));
+		if (ord(raw, i) & 1)
+			continue;	/* multicast */
+		macs[m] = true;
+	}
+	return macs;
+}
+
+/* MAC -> IPv4 address (family 4), or MAC -> [ IPv6 addresses ] (family 6), from the
+   neighbour table of a bridge. The IPv6 ones let the pages find the name in a DHCPv6
+   lease (those have no MAC). */
+function neighbours(br, family) {
+	const ips = {};
+	const p = popen(`ip -${family} neigh show dev ${br} 2>/dev/null`);
+	if (!p) return ips;
+	for (let line = p.read('line'); length(line); line = p.read('line')) {
+		const f = split(trim(line), /\s+/);
+		const mac = (f[1] == 'lladdr') ? lc(f[2]) : null;
+		if (!mac || match(f[length(f) - 1], /^(FAILED|INCOMPLETE)$/))
+			continue;
+		if (family == 4)
+			ips[mac] = f[0];
+		else if (!match(f[0], /^fe80:/))
+			push(ips[mac] ??= [], f[0]);
+	}
+	p.close();
+	return ips;
+}
+
+const out = [];
+if (ARGV[0] == 'wired') {
+	for (let br, net in NETS) {
+		if (!lsdir(`/sys/class/net/${br}/brif`))
+			continue;
+		const macs = learned(br, cablePorts(br));
+		const ips = neighbours(br, 4), ip6s = neighbours(br, 6);
+		for (let m in macs)
+			push(out, { mac: m, ip: ips[m] || '', ip6: ip6s[m] || [], net: net });
+	}
+	print(sprintf('%J\n', { wired: out }));
+}
+else {
+	warn('usage: clients wired\n');
+	exit(1);
+}

@@ -77,9 +77,9 @@ return baseclass.extend({
 			: E('span', { 'class': cls || '' }, [ text ]);
 	},
 
-	list(st) {
+	list(st, apps) {
 		const ip = this.hostIP();
-		return E('ul', { 'class': 'roam-list' }, APPS.map((a) => {
+		return E('ul', { 'class': 'roam-list' }, (apps || APPS).map((a) => {
 			const p = this.pill(st, a.id);
 			return E('li', {}, [
 				E('span', { 'class': 'roam-ico sm' + (st && st[a.id] ? '' : ' off') }, [ rc.icon(a.icon, 16) ]),
@@ -100,27 +100,26 @@ return baseclass.extend({
 		return !!st && ((id == 'plex' && st.plex_off) || ((id == 'games' || id == 'jellyfin' || id == 'photos') && this.pill(st, id)[0] == 'Off'));
 	},
 
-	/* Dashboard card. */
+	/* Dashboard card: only the apps that are on (or starting). The ones the owner left off
+	   are named in one line, so an all-off router does not read as "All running". */
 	card(st) {
 		const used = st ? APPS.filter((a) => !this.isOff(st, a.id)) : APPS;
+		const off = st ? APPS.filter((a) => this.isOff(st, a.id)) : [];
 		const n = st ? used.filter((a) => st[a.id]).length : 0;
-		return rc.card({ icon: 'games', title: 'Apps', off: !n,
-			pill: !st ? 'Checking…' : (n == used.length ? 'All running' : (st.setup ? 'Setting up' : n + ' of ' + used.length + ' running')),
-			pillClass: !st ? '' : (n == used.length ? 'ok' : 'warn'),
+		const pill = !st ? 'Checking…' : !used.length ? 'All off'
+			: (n == used.length ? 'All running' : (st.setup ? 'Setting up' : n + ' of ' + used.length + ' running'));
+		const appsLink = (text) => E('a', { 'href': L.url('admin/roam/apps') }, [ text ]);
+		return rc.card({ icon: 'games', title: 'Apps', off: !n, pill: pill,
+			pillClass: !st || !used.length ? '' : (n == used.length ? 'ok' : 'warn'),
 			body: [
-				this.list(st),
+				used.length ? this.list(st, used) : E('p', { 'class': 'roam-muted' }, [ 'No apps are on right now.' ]),
 				st && st.setup ? E('p', { 'class': 'roam-muted roam-small roam-app-note' }, [ 'First start: ' + st.setup ]) : '',
-				st && (st.plex_off || (st.plex && st.plex_claimed === false)) ? E('p', { 'class': 'roam-small roam-app-note' }, [
-					'Plex is off until you link it to your Plex account. ', E('a', { 'href': L.url('admin/roam/apps') }, [ 'Link it on the Apps page' ]), '.' ]) : '',
-				st && this.isOff(st, 'games') ? E('p', { 'class': 'roam-small roam-app-note' }, [
-					'Games is off (it is off whenever the router starts). ', E('a', { 'href': L.url('admin/roam/apps') }, [ 'Turn it on on the Apps page' ]), ' to play.' ]) : '',
-				st && this.isOff(st, 'jellyfin') ? E('p', { 'class': 'roam-small roam-app-note' }, [
-					'Jellyfin is off. ', E('a', { 'href': L.url('admin/roam/apps') }, [ 'Turn it on on the Apps page' ]), ' if you want it.' ]) : '',
-				st && this.isOff(st, 'photos') ? E('p', { 'class': 'roam-small roam-app-note' }, [
-					'Roam-Photos (your own photo backup) is off. ', E('a', { 'href': L.url('admin/roam/apps') }, [ 'Turn it on on the Apps page' ]), ' if you want it.' ]) : '',
+				off.length ? E('p', { 'class': 'roam-small roam-app-note' }, [
+					'Off: ' + off.map((a) => a.id == 'plex' ? a.title + ' (not linked yet)' : a.title).join(', ') + '. ',
+					appsLink('Turn them on on the Apps page'), '.' ]) : '',
 				st && ph(st).state == 'missing' ? E('p', { 'class': 'roam-small roam-drop-err roam-app-note' }, [
 					'Roam-Photos is waiting for its USB drive. Plug it in, then restart the Pi or turn Roam-Photos off and on.' ]) : '',
-				E('p', { 'class': 'roam-muted roam-small roam-app-note' }, [ 'Open these from any device on this router\'s Wi-Fi or Ethernet.' ])
+				used.length ? E('p', { 'class': 'roam-muted roam-small roam-app-note' }, [ 'Open these from any device on this router\'s Wi-Fi or Ethernet.' ]) : ''
 			],
 			/* Open buttons only for apps that are running. */
 			actions: APPS.filter((a) => st && st[a.id]).map((a, i) =>

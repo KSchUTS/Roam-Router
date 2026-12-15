@@ -1,7 +1,7 @@
 {
  "admin/roam/apps": {
   "title": "Apps",
-  "order": 5.5,
+  "order": 7,
   "action": {
    "type": "view",
    "path": "roam/apps"

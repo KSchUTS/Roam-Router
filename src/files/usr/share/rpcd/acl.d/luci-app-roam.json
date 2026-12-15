@@ -111,6 +111,9 @@
     "/usr/libexec/roam/isp": [
      "exec"
     ],
+    "/usr/libexec/roam/clients": [
+     "exec"
+    ],
     "/usr/libexec/roam/doh-set": [
      "exec"
     ],

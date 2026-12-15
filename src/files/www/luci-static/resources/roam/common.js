@@ -197,6 +197,13 @@ return baseclass.extend({
 		return !!uci.get('wireless', 'wwan') && !this.mayConnect(uci.get('wireless', 'wwan', 'device'));
 	},
 
+	/* Devices connected by cable (/usr/libexec/roam/clients): [ { mac, ip, net } ].
+	   DHCP leases miss devices with a fixed address and ones whose lease was lost. */
+	wired() {
+		return L.resolveDefault(fs.exec_direct('/usr/libexec/roam/clients', [ 'wired' ], 'json'), {})
+			.then((r) => (r && Array.isArray(r.wired)) ? r.wired : []);
+	},
+
 	note(msg, type) {
 		return ui.addNotification(null, E('p', {}, [ msg ]), type || 'info');
 	},

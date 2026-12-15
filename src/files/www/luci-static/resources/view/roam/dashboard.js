@@ -32,7 +32,8 @@ return view.extend({
 			L.resolveDefault(callLeases(), {}),
 			uci.load([ 'wireless', 'system', 'network', 'roam' ]),
 			vs.status(),
-			isp.get()
+			isp.get(),
+			rc.wired()
 		]).then((r) => {
 			const wifis = r[1];
 			return Promise.all([
@@ -46,7 +47,7 @@ return view.extend({
 	},
 
 	renderCards(data) {
-		const nets = data[0], wifis = data[1], wans = data[2], info = data[3], board = data[4], leases = data[5], vpn = data[7], provider = data[8], assoc = data[9], portal = data[10] || {};
+		const nets = data[0], wifis = data[1], wans = data[2], info = data[3], board = data[4], leases = data[5], vpn = data[7], provider = data[8], wired = data[9], assoc = data[10], portal = data[11] || {};
 		const byName = {};
 		nets.forEach((n) => byName[n.getName()] = n);
 
@@ -107,9 +108,9 @@ return view.extend({
 		wifis.forEach((w, i) => { if (w.getMode() == 'ap') wifiClients += (assoc[i] || []).length; });
 		const nLeases = (leases.dhcp_leases || []).length;
 		const clientCard = rc.card({ icon: 'users', title: 'Clients', body: [
-			E('div', { 'class': 'roam-big' }, [ String(wifiClients) ]),
-			E('div', { 'class': 'roam-muted roam-mb-10' }, [ 'connected over Wi-Fi' ]),
-			rc.kv([ [ 'Devices with an address (DHCP)', String(nLeases) ] ])
+			E('div', { 'class': 'roam-big' }, [ String(wifiClients + wired.length) ]),
+			E('div', { 'class': 'roam-muted roam-mb-10' }, [ 'connected' ]),
+			rc.kv([ [ 'Wi-Fi', String(wifiClients) ], [ 'Cable (Ethernet)', String(wired.length) ], [ 'Devices with an address (DHCP)', String(nLeases) ] ])
 		], actions: [ E('a', { 'class': 'btn cbi-button', 'href': L.url('admin/roam/clients') }, [ 'View clients' ]) ] });
 
 		/* ---- VPN ---- */

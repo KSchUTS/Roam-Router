@@ -406,3 +406,12 @@ body.roam-blank { background: radial-gradient(1200px 600px at 20% -10%, #134e4a 
 .roam-mb-10 { margin-bottom: 10px; }
 .roam-mb-14 { margin-bottom: 14px; }
 .roam-ml-6 { margin-left: 6px; }
+
+/* A card that takes the height of the other cards in its grid row (size containment: its
+   own content does not make the row taller) and scrolls its body; Save stays in view. */
+.roam-scroll-card { contain: size; min-height: 440px; }
+.roam-scroll-card > .roam-card-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-right: -10px; padding-right: 10px; }
+@media (max-width: 700px) {
+	.roam-scroll-card { contain: none; min-height: 0; }
+	.roam-scroll-card > .roam-card-body { overflow: visible; margin-right: 0; padding-right: 0; }
+}

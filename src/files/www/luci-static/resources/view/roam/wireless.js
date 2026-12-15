@@ -128,7 +128,7 @@ return view.extend({
 				.then(() => (m != (s.macaddr || '')) ? rc.applyMac(sid, m) : rc.apply());
 		};
 
-		return rc.card({ icon: icon, title: title, off: !enabled,
+		return rc.card({ icon: icon, title: title, off: !enabled, cls: opts.cls,
 			pill: !enabled ? (rc.noBroadcastRadio() ? 'No adapter' : 'Off') : (w && w.isUp() ? 'Broadcasting' : 'Starting'), pillClass: !enabled ? '' : (w && w.isUp() ? 'ok' : 'warn'),
 			body: [
 				field('Enabled', E('label', {}, [ on, ' Broadcast this network' ])),
@@ -159,6 +159,9 @@ return view.extend({
 		]);
 		return this.ssidCard('iot', 'Smart devices Wi-Fi', 'cpu', wifis, {
 			extra: extra,
+			/* As tall as My Wi-Fi and Guest Wi-Fi; its longer settings scroll, so every
+			   Save button sits at the same height. */
+			cls: 'roam-scroll-card',
 			beforeApply: (on) => {
 				const i = inet.checked ? '1' : '0', d = disc.checked ? '1' : '0';
 				if (!uci.get('roam', 'iot')) uci.add('roam', 'iot', 'iot');

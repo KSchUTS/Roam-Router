@@ -43,10 +43,10 @@ uci -q get network.wan >/dev/null || {
 	uci set network.wan6.disabled='1'
 }
 
-# Pi 5 with a 2.5G Ethernet HAT: that port (eth1, its driver loads after the built-in
-# port's) is the Internet port, the built-in port stays LAN, iPhone tethering moves to eth2.
+# Pi 5 with a 2.5G Ethernet HAT or M.2 card (Realtek r8169 or Intel igc): that port (eth1,
+# its driver loads after the built-in port's) is the Internet port, the built-in port stays LAN, iPhone tethering moves to eth2.
 if grep -q 'raspberrypi,5' /proc/device-tree/compatible 2>/dev/null && [ ! -e /etc/roam-pi5-ports ] &&
-   [ "$(basename "$(readlink /sys/class/net/eth1/device/driver 2>/dev/null)")" = r8169 ]; then
+   case "$(basename "$(readlink /sys/class/net/eth1/device/driver 2>/dev/null)")" in r8169|igc) true ;; *) false ;; esac; then
 	uci set network.wan.device='eth1'
 	uci set network.wan.disabled='0'
 	uci set network.wan6.disabled='0'

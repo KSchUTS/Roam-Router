@@ -192,9 +192,9 @@ PKGS=(
   # Tailscale (VPN page; tailscaled runs only while it is in use):
   tailscale
 )
-# Pi 5 / CM5: PCIe HAT parts. RTL8125 2.5G Ethernet (ZP596 HAT) and the common M.2 Wi-Fi
+# Pi 5 / CM5: PCIe HAT parts. RTL8125 and Intel i226 2.5G Ethernet (HATs, M.2 cards) and the common M.2 Wi-Fi
 # cards: MediaTek MT7915/7916 and MT7921/7922, Intel, Qualcomm Atheros, Realtek.
-[[ $MODE == rpi5 ]] && PKGS+=(kmod-r8169 r8169-firmware
+[[ $MODE == rpi5 ]] && PKGS+=(kmod-r8169 r8169-firmware kmod-igc
   kmod-mt7915e kmod-mt7916-firmware kmod-mt7921e kmod-mt7922-firmware
   kmod-iwlwifi iwlwifi-firmware-iwl7260 iwlwifi-firmware-iwl7265d iwlwifi-firmware-iwl8265
   iwlwifi-firmware-iwl9260 iwlwifi-firmware-iwl9000 iwlwifi-firmware-ax200 iwlwifi-firmware-ax210

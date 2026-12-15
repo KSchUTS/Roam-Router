@@ -1,5 +1,7 @@
 # Roam: OpenWrt travel router for Raspberry Pi 5, 4 and 3
 
+![The Roam Dashboard in dark mode](docs/dashboard-dark.png)
+
 Stock **OpenWrt 25.12.6** (same packages, kernel and security updates as the official
 image) with a simpler, card-based web interface laid out like a commercial travel router.
 The full OpenWrt interface (LuCI) is still there,

@@ -390,6 +390,7 @@ body.roam-blank { background: radial-gradient(1200px 600px at 20% -10%, #134e4a 
 .roam-chip-x { border: 0; background: none; cursor: pointer; padding: 0; font-size: 15px; line-height: 1; color: inherit; }
 .roam-input-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .roam-input-grow { flex: 1; min-width: 12em; }
+.roam-input-grow > input { width: 100%; box-sizing: border-box; }
 .roam-result { min-height: 1.4em; }
 .roam-full { width: 100%; box-sizing: border-box; }
 .roam-cc { width: 4em; text-transform: uppercase; }

@@ -95,9 +95,9 @@ ks_on() {
 	uci -q batch <<-EOF
 		set firewall.roam_vpn=zone
 		set firewall.roam_vpn.name='vpn'
-		set firewall.roam_vpn.input='REJECT'
+		set firewall.roam_vpn.input='DROP'
 		set firewall.roam_vpn.output='ACCEPT'
-		set firewall.roam_vpn.forward='REJECT'
+		set firewall.roam_vpn.forward='DROP'
 		set firewall.roam_vpn.masq='1'
 		set firewall.roam_vpn.mtu_fix='1'
 		set firewall.roam_lan_vpn=forwarding

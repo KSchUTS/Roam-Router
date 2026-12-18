@@ -1,0 +1,70 @@
+#!/bin/sh
+# Upstream networks (hotel, home, phone: firewall zone "wan", and the kill switch's "vpn"
+# zone) should see as little of the router as possible, like a Windows PC on a public
+# network, which answers nothing it did not ask for:
+#  - drop, don't reject: closed ports stay silent instead of answering "refused"
+#  - no answer to ping (IPv4 and IPv6); neighbour discovery and the other ICMPv6 the
+#    uplink needs stay allowed
+#  - no IPsec (ESP, ISAKMP) forwarded from upstream into the router's own networks:
+#    stock OpenWrt allows it, Roam needs none of it
+#  - DHCP replies only from a DHCP server's port (67, DHCPv6: 547): stock OpenWrt accepts
+#    anything sent to the client port, and as nothing listens there between renewals the
+#    router answered every probe of it with "refused"
+# Each step runs once per router (roam.main.wan_hardened counts the steps done): changes
+# made later under Advanced Settings › Firewall are kept across updates.
+#
+# Also: the firewall include for /usr/libexec/roam/ttl (one TTL for everything sent
+# upstream), always kept.
+
+. /lib/functions.sh
+
+uci -q get firewall.roam_ttl >/dev/null || {
+	uci set firewall.roam_ttl=include
+	uci set firewall.roam_ttl.type='nftables'
+	uci set firewall.roam_ttl.path='/var/run/roam-ttl.nft'
+	uci set firewall.roam_ttl.position='chain-post'
+	uci set firewall.roam_ttl.chain='mangle_forward'
+	uci commit firewall
+}
+
+done=$(uci -q get roam.main.wan_hardened); done=${done:-0}
+[ "$done" -ge 2 ] && exit 0
+
+harden_zone() {
+	local name
+	config_get name "$1" name
+	case "$name" in wan|vpn)
+		uci set firewall.$1.input='DROP'
+		uci set firewall.$1.forward='DROP'
+	;; esac
+}
+
+harden_rule() {
+	local name
+	config_get name "$1" name
+	case "$name" in
+		Allow-Ping|Allow-IPSec-ESP|Allow-ISAKMP) uci set firewall.$1.enabled='0' ;;
+		Allow-ICMPv6-Input) uci -q del_list firewall.$1.icmp_type='echo-request' ;;
+	esac
+}
+
+dhcp_rule() {
+	local name
+	config_get name "$1" name
+	case "$name" in
+		Allow-DHCP-Renew) uci set firewall.$1.src_port='67' ;;
+		Allow-DHCPv6) uci set firewall.$1.src_port='547' ;;
+	esac
+}
+
+config_load firewall
+if [ "$done" -lt 1 ]; then
+	config_foreach harden_zone zone
+	config_foreach harden_rule rule
+fi
+config_foreach dhcp_rule rule
+uci commit firewall
+
+uci set roam.main.wan_hardened='2'
+uci commit roam
+exit 0

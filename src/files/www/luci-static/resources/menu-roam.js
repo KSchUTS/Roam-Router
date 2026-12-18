@@ -1,6 +1,7 @@
 'use strict';
 'require baseclass';
 'require ui';
+'require roam.toast';
 
 /* Sidebar for the Roam theme: simple pages first (admin/roam/*), then every other
    LuCI menu (Status, System, Services, Network, VPN, ...) under "Advanced Settings". */

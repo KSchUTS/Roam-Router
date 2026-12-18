@@ -4,7 +4,8 @@
 #
 # windows  DHCP request looks exactly like a Windows 10/11 PC: same option request list
 #          (option 55), vendor class "MSFT 5.0", client ID from the MAC address, and
-#          TTL 128. Device-fingerprinting routers then list it as a Windows computer.
+#          TTL 128 (also for forwarded traffic, see ttl). Device-fingerprinting routers
+#          then list it as a Windows computer.
 # minimal  Sends as little as possible (no vendor class, no client ID), but BusyBox's
 #          request list is recognizable as OpenWrt/Linux.
 # sendhost 1 also sends the router's hostname (off by default).
@@ -46,5 +47,11 @@ uci set roam.main.dhcp_profile="$profile"
 uci set roam.main.sendhost="$sendhost"
 uci commit roam
 
-[ "$3" = noreload ] || /sbin/reload_config >/dev/null 2>&1
+# Forwarded traffic gets the same TTL (/usr/libexec/roam/ttl).
+if [ "$3" = noreload ]; then
+	/usr/libexec/roam/ttl write
+else
+	/sbin/reload_config >/dev/null 2>&1
+	/usr/libexec/roam/ttl apply
+fi
 echo "$profile $sendhost"

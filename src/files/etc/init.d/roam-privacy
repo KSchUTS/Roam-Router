@@ -4,6 +4,8 @@
 #  - Wi-Fi: Random/Custom MAC addresses on full-MAC radios (the Pi's built-in Wi-Fi)
 #  - DHCP: a "novendorid" option so option 60 ("udhcp <version>") can be left out
 #  - Wi-Fi: the Repeater keeps its Random MAC address on the same network (wwan-mac)
+#  - IPv6: random link-local addresses on the uplinks (ll_random)
+#  - firewall: one TTL for forwarded traffic, before the firewall starts (ttl)
 
 START=15
 
@@ -12,6 +14,22 @@ start() {
 	fix_fullmac_mac
 	fix_dhcp_vendorid
 	fix_wwan_mac
+	ll_random
+	/usr/libexec/roam/ttl write
+}
+
+# IPv6 link-local addresses (fe80::) are made from the MAC address by default, the way
+# Linux does it (Windows uses random ones). Before the network starts: random for the
+# interfaces that exist now (Ethernet, USB) and, through "default", for the ones created
+# later (the Repeater, USB tethering plugged in later). The LAN bridges, created later
+# too, are set back to the normal address by /etc/hotplug.d/net/20-roam-ll.
+ll_random() {
+	local f d
+	for f in /proc/sys/net/ipv6/conf/*/addr_gen_mode; do
+		d=${f%/addr_gen_mode}; d=${d##*/}
+		case "$d" in all|lo|br-*) continue ;; esac
+		echo 3 > "$f" 2>/dev/null
+	done
 }
 
 # Full-MAC Wi-Fi chips (e.g. the Pi's built-in Broadcom/brcmfmac) reuse their existing

@@ -1,0 +1,34 @@
+#!/bin/sh
+# Roam: one TTL (IPv6: hop limit) for everything the router sends upstream.
+#   ttl write    write the firewall include for the current DHCP profile
+#   ttl apply    write it and reload the firewall
+#
+# The router's own packets already leave with the profile's TTL (sysctl, see
+# dhcp-profile): 128 for "windows", 64 for "minimal". Without this, traffic it forwards
+# for phones and Macs leaves with 63 and for Windows PCs with 127, which tells the
+# upstream network that several devices share one address (hotels and phone carriers
+# look for this). Rule in fw4's mangle_forward chain (firewall.roam_ttl, see
+# uci-defaults/99-roam-wan-harden), so only forwarded traffic is changed, never the
+# router's own (neighbour discovery needs hop limit 255).
+#
+# Only packets leaving through a non-LAN interface (uplinks and VPN tunnels), and only
+# above 32: traceroute's small values pass unchanged, so it still works from your devices.
+
+NFT=/var/run/roam-ttl.nft
+LAN='"br-lan", "br-guest", "br-iot"'
+
+write() {
+	local ttl=64
+	[ "$(uci -q get roam.main.dhcp_profile)" = windows ] && ttl=128
+	cat > $NFT.tmp <<EOF
+oifname != { $LAN } ip ttl > 32 ip ttl set $ttl comment "Roam: one TTL upstream"
+oifname != { $LAN } ip6 hoplimit > 32 ip6 hoplimit set $ttl comment "Roam: one hop limit upstream"
+EOF
+	mv $NFT.tmp $NFT
+}
+
+case "$1" in
+	write) write ;;
+	apply) write; /etc/init.d/firewall reload >/dev/null 2>&1 ;;
+	*) sed -n '2,4p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

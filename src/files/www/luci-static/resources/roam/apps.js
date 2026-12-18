@@ -54,7 +54,7 @@ return baseclass.extend({
 	pill(st, id) {
 		if (!st) return [ 'Checking…', '' ];
 		if (id == 'games' && st.games_state == 'starting') return [ 'Starting…', 'warn' ];
-		if (id == 'games' && !st.games && (st.games_state == 'off' || st.games_state == 'failed')) return [ 'Off', '' ];
+		if (id == 'games' && !st.games && (st.games_state == 'off' || st.games_state == 'failed' || st.games_state == 'unknown')) return [ 'Off', '' ];
 		if (id == 'plex' && st.plex_link == 'linking') return [ 'Linking…', 'warn' ];
 		if (id == 'plex' && st.plex_off) return [ 'Off until linked', '' ];
 		if (id == 'plex' && st.plex && st.plex_claimed === false) return [ 'Not linked', 'warn' ];

@@ -3,6 +3,7 @@
 #
 #   portal check          ask the network directly (past the VPN) whether it is online, holds
 #                         us at a sign-in page, or does not answer; writes /var/run/roam-portal.json
+#   portal tick           the same after a random 0-59 s pause (cron, every 3 minutes)
 #   portal signin <ip>    let one device sign in: for 10 minutes its traffic and DNS go out
 #                         the uplink directly (past the VPN and the kill switch); ends by itself
 #                         as soon as the network is online
@@ -19,8 +20,20 @@ SIGNIN=/var/run/roam-portal.signin       # "<ip> <until> <uplinkdev> <gw> <dns> 
 TABLE=5460
 PREF=5300
 MINUTES=10
-PROBES="connectivitycheck.gstatic.com /generate_204
-cp.cloudflare.com /"
+# The check is plain HTTP, so the upstream network sees it: ask what the device the
+# router poses as (dhcp-profile) would ask. "windows": Windows' own check (NCSI), with its
+# user agent; Google's only if Microsoft's gets no answer. "minimal": Google's and
+# Cloudflare's, without a user agent.
+# Each line: host path answer, where answer is "204" or the exact 200 body expected.
+if [ "$(uci -q get roam.main.dhcp_profile)" = windows ]; then
+	UA="Microsoft NCSI"
+	PROBES="www.msftconnecttest.com /connecttest.txt Microsoft Connect Test
+connectivitycheck.gstatic.com /generate_204 204"
+else
+	UA=""
+	PROBES="connectivitycheck.gstatic.com /generate_204 204
+cp.cloudflare.com / 204"
+fi
 NFT_DST=/var/run/roam-portal-dstnat.nft
 NFT_LAN=/var/run/roam-portal-forward_lan.nft
 NFT_GUEST=/var/run/roam-portal-forward_guest.nft
@@ -52,16 +65,26 @@ route_table() {
 }
 
 # One HTTP request with nc (BusyBox wget follows redirects and hides the status).
-http_status() {   # http_status <ip> <host> <path>  -> prints "<code> <location host>"
+# Prints "ok" for the expected answer (online), "none" for no answer, otherwise
+# "<code> <location host>" (a sign-in page).
+http_status() {   # http_status <ip> <host> <path> <answer: 204 | expected body>
 	local out=/var/run/roam-portal.probe pid
 	rm -f $out
-	( { printf 'GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Roam captive portal check\r\nConnection: close\r\n\r\n' "$3" "$2"; sleep 3; } |
+	( { printf 'GET %s HTTP/1.1\r\nHost: %s\r\n%bConnection: close\r\n\r\n' "$3" "$2" "${UA:+User-Agent: $UA\r\n}"; sleep 3; } |
 		nc "$1" 80 > $out 2>/dev/null ) &
 	pid=$!
 	( sleep 5; kill $pid 2>/dev/null ) &
 	wait $pid 2>/dev/null
 	[ -s $out ] || { echo "none"; return; }
-	awk 'NR == 1 { code = $2 } tolower($1) == "location:" { loc = $2; sub(/^https?:\/\//, "", loc); sub(/[\/:?].*/, "", loc) } END { print code, loc }' $out | tr -d '\r'
+	tr -d '\r' < $out | awk -v want="$4" '
+		NR == 1 { code = $2; next }
+		!body && $0 == "" { body = 1; next }
+		!body && tolower($1) == "location:" { loc = $2; sub(/^https?:\/\//, "", loc); sub(/[\/:?].*/, "", loc) }
+		body { text = text $0 }
+		END {
+			if (want == "204" ? code == "204" : (code == "200" && text == want)) print "ok"
+			else print code, loc
+		}'
 	rm -f $out
 }
 
@@ -88,21 +111,23 @@ check() {
 	[ "$(uci -q get roam.main.killswitch)" = 1 ] && server=$(uci -q get roam.main.ks_boot_dns)
 	server=${server:-$DNS}
 	[ -n "$server" ] && ip rule add pref $PREF iif lo to "$server" lookup $TABLE 2>/dev/null
-	echo "$PROBES" | while read -r host path; do
+	echo "$PROBES" | while read -r host path answer; do
 		ip=$(resolve "$host" "$server")
 		[ -n "$ip" ] || continue
 		ip rule add pref $PREF iif lo to "$ip" lookup $TABLE 2>/dev/null
-		res=$(http_status "$ip" "$host" "$path")
+		res=$(http_status "$ip" "$host" "$path" "$answer")
 		ip rule del pref $PREF iif lo to "$ip" lookup $TABLE 2>/dev/null
 		echo "$res"
-		case "$res" in "204 "*|204) break ;; esac
+		# Online: done. Otherwise also ask the next one, in case only this address is
+		# blocked or rewritten (then the router is online, not at a sign-in page).
+		[ "$res" = ok ] && break
 	done > /var/run/roam-portal.results
 	[ -n "$server" ] && ip rule del pref $PREF iif lo to "$server" lookup $TABLE 2>/dev/null
 	while read -r code loc; do
 		case "$code" in
-			204) state=online; break ;;
+			ok) state=online; break ;;
 			none|'') ;;
-			*) state=portal; portal=${loc:-$portal} ;;   # a redirect or a page instead of "204"
+			*) state=portal; portal=${loc:-$portal} ;;   # a redirect or a page instead of the answer
 		esac
 	done < /var/run/roam-portal.results
 	rm -f /var/run/roam-portal.results
@@ -209,6 +234,7 @@ end() {
 
 case "$1" in
 	check) check >/dev/null; cat $STATE ;;
+	tick) sleep $(( $(head -c 1 /dev/urandom | od -An -tu1) % 60 )); check >/dev/null ;;
 	signin) signin "$2" ;;
 	end) end ;;
 	watch) watch ;;

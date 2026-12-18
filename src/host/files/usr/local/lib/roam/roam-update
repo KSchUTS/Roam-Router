@@ -29,9 +29,12 @@ ETH=${ETH:-eth0}; APPS=${APPS:-1}; BASE=${ROAM_UPDATE_BASE:-}
 exec 9>/run/roam-update.lock; flock -n 9 || { echo "an update is already running" >&2; exit 1; }
 
 log() { echo "$(date '+%F %T') $*" | tee -a "$LOG" >&2; }
+# --check only prints the newest version: it must not touch the Updates page's status
+# (a "downloading" left there makes the router refuse to install: "already running").
+CHECK_ONLY=0; [[ ${1:-} == --check ]] && CHECK_ONLY=1
 status() {   # status <state> <message> [version]: for the router's Updates page
 	local m=${2//\\/\\\\}; m=${m//\"/\\\"}
-	[[ -d $C/rootfs/etc ]] && printf '{"state":"%s","message":"%s","version":"%s","time":%s}\n' "$1" "$m" "${3:-}" "$(date +%s)" > "$C/rootfs/etc/roam-update-status"
+	(( CHECK_ONLY )) || [[ ! -d $C/rootfs/etc ]] || printf '{"state":"%s","message":"%s","version":"%s","time":%s}\n' "$1" "$m" "${3:-}" "$(date +%s)" > "$C/rootfs/etc/roam-update-status"
 	log "[$1] $2"
 }
 fail() { status failed "$1" "${LATEST:-}"; exit 1; }
@@ -180,6 +183,7 @@ if [[ -f /opt/roam-apps/compose.yml ]]; then
 	/usr/local/lib/roam/plex-gate >>"$LOG" 2>&1
 	/usr/local/lib/roam/jellyfin-gate >>"$LOG" 2>&1
 	/usr/local/lib/roam/photos-gate >>"$LOG" 2>&1
+	/usr/local/lib/roam/games-gate >>"$LOG" 2>&1   # stays on or off as it was
 fi
 if (( APPS_CHANGED )); then
 	status restarting "Router updated; restarting the apps with their new versions" "$LATEST"

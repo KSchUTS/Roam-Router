@@ -12,5 +12,8 @@ for c in dstnat forward_lan forward_guest forward_iot; do
 done
 uci commit firewall
 touch /etc/crontabs/root
-grep -q 'roam/portal check' /etc/crontabs/root || echo '*/3 * * * * /usr/libexec/roam/portal check >/dev/null' >> /etc/crontabs/root
+# Every 3 minutes, after a random pause ("tick"): a check exactly on the minute is easy to
+# tell from a person's device. Older versions ran "portal check" from cron: replace it.
+sed -i '/roam\/portal check/d' /etc/crontabs/root
+grep -q 'roam/portal tick' /etc/crontabs/root || echo '*/3 * * * * /usr/libexec/roam/portal tick >/dev/null' >> /etc/crontabs/root
 exit 0

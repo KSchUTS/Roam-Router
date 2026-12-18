@@ -99,6 +99,8 @@ The router uses **192.168.8.x** for its own network, so it doesn't clash with th
 | Updates | Current Roam and OpenWrt version, **Check for updates**, **Install update** with progress, daily automatic check (on by default). The Dashboard shows when an update is available. See [Updates](#updates). |
 | Advanced Settings | All of standard OpenWrt LuCI: firewall, routing, VLANs, packages, logs, SSH and so on. |
 
+**Messages:** what LuCI shows as bars above the page are Roam-style cards in the top right corner (at the bottom on phones), on every page including Advanced Settings (`www/luci-static/resources/roam/toast.js`). Confirmations close by themselves after 6 to 20 seconds, but not while you point at them or look at another tab. Warnings, errors and messages with a link stay until you close them.
+
 **Radio roles** (set automatically on first boot, changeable on the Wireless page within these rules):
 - **Pi 3, 4 and 5:** a USB adapter (or PCIe card) broadcasts your Wi-Fi, and the Pi's built-in radio connects to the upstream network. The built-in radio is never offered for broadcasting. Without an adapter your Wi-Fi networks are off ("No adapter" on the Dashboard and Wireless page), and come back on when one is plugged in.
 - **Pi Zero 2 W and 3A+:** the built-in radio broadcasts, and a USB adapter connects. Without an adapter the Repeater is off.
@@ -150,6 +152,7 @@ Adapters with the same chip should behave the same. **Swapping adapters while th
 ## Security
 
 - Firewall: the upstream networks (repeater, Ethernet in Internet mode, tethering and the VPN) are in OpenWrt's `wan` zone, so nothing from them can reach the router or your devices.
+- **Silent to upstream networks**, like a Windows PC on a public network: the `wan` zone (and the kill switch's `vpn` zone) drops what it does not allow instead of answering "refused", and the router doesn't answer ping (IPv4 or IPv6). Stock OpenWrt's rules that forward IPsec (ESP, ISAKMP) from upstream into your network are turned off. DHCP replies are accepted only from a DHCP server's port (67; DHCPv6: 547), so probes of the DHCP client port get no answer either. `/etc/uci-defaults/99-roam-wan-harden` does each of these steps once per router, so changes you make under Advanced Settings › Firewall are kept across updates. Neighbour discovery, DHCP and the other ICMPv6 the uplink needs stay allowed.
 - The web interface and SSH are only reachable from your own network.
 - No TRIM or telemetry has been added.
 - Guest Wi-Fi gets Internet access only. Guests can't see each other or your devices, and can't reach the router's interface.
@@ -259,7 +262,7 @@ VPN › UniFi Teleport connects the router to your home UniFi gateway, so everyt
 
 Hotel, airport and café networks often hold you at a sign-in page before letting you out. Roam's VPN, kill switch and encrypted DNS normally get in the way of that page. Roam handles it like this:
 
-1. **Detect.** When an uplink comes up, and every 3 minutes after, `/usr/libexec/roam/portal check` asks Google's and Cloudflare's captive-portal check addresses (`generate_204`, `cp.cloudflare.com`). It goes out the uplink directly, past the VPN, using the network's DNS (or the kill switch's bootstrap server). A `204` means online; a redirect or a page means a sign-in page; no answer means no Internet.
+1. **Detect.** When an uplink comes up, and every 3 minutes after, `/usr/libexec/roam/portal check` asks a captive-portal check address, the one the router poses as would ask (see [Privacy on upstream networks](#privacy-on-upstream-networks)): Windows' own (`www.msftconnecttest.com/connecttest.txt`, user agent `Microsoft NCSI`), or Google's and Cloudflare's (`generate_204`, `cp.cloudflare.com`, no user agent) with the Minimal profile. If one address gets a wrong answer or none, the next is asked too. The 3-minute check waits a random 0–59 s first (`portal tick`), so it doesn't run exactly on the minute. It goes out the uplink directly, past the VPN, using the network's DNS (or the kill switch's bootstrap server). The expected answer (`204`, or Microsoft's `Microsoft Connect Test`) means online; a redirect or a page means a sign-in page; no answer means no Internet.
 2. **Show.** The Dashboard's Internet card says **This network needs a sign-in** and names the sign-in host.
 3. **Sign in on this device.** Only the device you clicked from goes out directly for up to 10 minutes:
    - its own routing table straight to the uplink;
@@ -284,7 +287,7 @@ Hotel, airport and café networks often hold you at a sign-in page before lettin
 
 Hotel sign-in pages remember a device by its MAC address. With the Repeater's MAC set to **Random**, OpenWrt picked a new address every time the radio started, so each Wi-Fi restart, USB adapter hiccup or reboot meant signing in again. Now the Repeater keeps its random address while it stays on the same network and equipment:
 
-- **Kept:** when the router connects, `/usr/libexec/roam/wwan-mac check` (also every minute) stores the address with the network name, the access points (BSSIDs) it joined and the MAC address of the network's gateway, in `/etc/roam/wwan-mac/`. A Wi-Fi restart or reboot reuses it: `/etc/init.d/roam-privacy` adds this to OpenWrt's interface setup (`/usr/share/ucode/wifi/iface.uc`) at every boot.
+- **Kept:** when the router connects, `/usr/libexec/roam/wwan-mac check` (also every minute) stores the address with the network name, the access points (BSSIDs) it joined and the MAC address of the network's gateway, in `/etc/roam/wwan-mac/`. A Wi-Fi restart, reboot or update reuses it: `/etc/init.d/roam-privacy` adds this to OpenWrt's interface setup (`/usr/share/ucode/wifi/iface.uc`) at every boot, and the folder is kept across updates (`/lib/upgrade/keep.d/roam-wwan-mac`; before 1.0.19 an update forgot it, so the hotel saw a new device).
 - **Same equipment** means an access point joined before, or the same gateway. Shared virtual gateway addresses (VRRP, HSRP, locally administered) don't count, because other sites can use them too.
 - **Somewhere else:** a network with the same name on other equipment (hotel chains) gets a new address: the radio restarts with one, at most once every 10 minutes. The check runs once connected, so that network sees the old address once.
 - **Expiry:** an address is forgotten 3 days after the last connection. Changing the MAC setting under Internet › Repeater forgets all of them.
@@ -407,9 +410,11 @@ The Notifications page sends alerts to your phone and/or by email.
 - option 55 is `1,3,6,15,31,33,43,44,46,47,119,121,249,252`
 - the vendor tag is "MSFT 5.0"
 - the client ID is derived from the (randomized) MAC
-- the router's TTL is 128
+- the router's TTL is 128, and so is the TTL of everything it forwards for your devices
 
 The DHCP packets themselves still carry TTL 64, because BusyBox sets that itself.
+
+**One TTL for all devices:** without it, traffic from phones and Macs would leave with TTL 63 and from Windows PCs with 127, which shows the upstream network (hotels and phone carriers look for this) that several devices share one address. `/usr/libexec/roam/ttl` sets forwarded traffic leaving through an uplink or VPN tunnel to the profile's TTL (128, or 64 with Minimal; IPv6 hop limit too), through the firewall include `firewall.roam_ttl`. Values of 32 and below pass unchanged, so `traceroute` from your devices still works.
 
 Switch under System › Privacy on other networks. **Minimal** sends even less information, but its pattern is recognizable as OpenWrt or Linux. `/usr/libexec/roam/dhcp-profile windows|minimal 0|1` makes the same change from the command line.
 
@@ -418,6 +423,8 @@ On hotel, home and phone networks (Repeater, Ethernet in Internet mode, tetherin
 - **No DHCP client ID (option 61):** doesn't send one. The default OpenWrt client ID is a fixed ID that stays the same even when the MAC address changes.
 - **No vendor class (option 60):** doesn't send "udhcp <version>", which is what labels a device as OpenWrt. OpenWrt has no setting for this, so `/etc/init.d/roam-privacy` adds a `novendorid` option to its DHCP client at every boot.
 - **Generic time servers:** uses `pool.ntp.org`, not `openwrt.pool.ntp.org`.
+- **Random IPv6 link-local addresses:** an uplink's `fe80::` address is normally made from its MAC address, the Linux way; `roam-privacy` makes it random (`addr_gen_mode` 3) at every start, as Windows does. The LAN bridges keep the normal address (`/etc/hotplug.d/net/20-roam-ll`).
+- **Hotel sign-in check:** asks what a Windows PC asks (see [Hotel sign-in pages](#hotel-sign-in-pages)).
 
 The MAC address is the only identifier left. Set it to Random or Custom under Internet › Repeater. Random stays the same on the same network and equipment (see [Same address after a dropout](#same-address-after-a-dropout)).
 

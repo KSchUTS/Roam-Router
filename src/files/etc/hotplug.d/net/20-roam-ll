@@ -1,0 +1,10 @@
+#!/bin/sh
+# Roam: the LAN bridges keep the normal IPv6 link-local address (made from their MAC
+# address), which your devices use as the router's IPv6 address. roam-privacy makes new
+# interfaces default to random ones (for the uplinks); undo that for the bridges as
+# netifd creates them, before they get an address.
+[ "$ACTION" = add ] || exit 0
+case "$INTERFACE" in br-lan|br-guest|br-iot) ;; *) exit 0 ;; esac
+f=/proc/sys/net/ipv6/conf/$INTERFACE/addr_gen_mode
+[ -w "$f" ] && echo 0 > "$f"
+exit 0

@@ -1,4 +1,4 @@
-# Roam: OpenWrt travel router for Raspberry Pi 5, 4 and 3
+# Roam: OpenWrt travel router for Raspberry Pi
 
 ![The Roam Dashboard in dark mode](docs/dashboard-dark.png)
 
